@@ -1,12 +1,35 @@
 """
-PortfolioPilot FastAPI backend entrypoint
+Main entry point for the FastAPI application.
+- Initializes FastAPI app
+- Enables CORS for local frontend
+- Includes API routers
 """
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from app.api.routes import auth, portfolios, transactions, stocks, ai
+from app.core.config import settings
 
-app = FastAPI()
+# Create FastAPI app instance
+app = FastAPI(title="Portfolio Pilot API")
 
-# TODO: Include routers for auth, portfolios, transactions, stocks, ai
+# Enable CORS for local frontend development
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
-@app.get("/")
-def read_root():
-    return {"message": "Welcome to PortfolioPilot API!"}
+# Health check route
+@app.get("/health")
+def health_check():
+    """Health check endpoint."""
+    return {"status": "ok"}
+
+# Include API routers under /api
+app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
+app.include_router(portfolios.router, prefix="/api/portfolios", tags=["portfolios"])
+app.include_router(transactions.router, prefix="/api/transactions", tags=["transactions"])
+app.include_router(stocks.router, prefix="/api/stocks", tags=["stocks"])
+app.include_router(ai.router, prefix="/api/ai", tags=["ai"])
