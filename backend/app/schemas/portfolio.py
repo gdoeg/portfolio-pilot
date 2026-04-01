@@ -16,4 +16,4 @@ class PortfolioWithTransactions(PortfolioRead):
     transactions: List["TransactionRead"] = []
 
     class Config:
-        orm_mode = True
+        from_attributes = True

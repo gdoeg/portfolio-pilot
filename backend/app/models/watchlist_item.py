@@ -1,4 +1,5 @@
 from sqlalchemy import Column, String, ForeignKey
+from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import UUID
 from .base import Base, TimestampMixin, default_uuid
 

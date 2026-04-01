@@ -6,9 +6,9 @@ from pydantic_settings import BaseSettings
 from functools import lru_cache
 
 class Settings(BaseSettings):
-    # Define your environment variables here, e.g.:
-    # DATABASE_URL: str = "sqlite:///./test.db"
-    # SECRET_KEY: str
+    database_url: str 
+    secret_key: str = "dev-secret"
+
     class Config:
         env_file = ".env"
 

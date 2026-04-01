@@ -5,17 +5,15 @@ from .base import TimestampSchema
 
 class UserBase(BaseModel):
     email: EmailStr
-    full_name: Optional[str] = None
 
+# Schema for user registration
 class UserCreate(UserBase):
     password: str
 
-class UserRead(UserBase, TimestampSchema):
+# Schema for user output (response)
+class UserOut(BaseModel):
     id: UUID4
-
-class UserWithPortfolios(UserRead):
-    portfolios: List["PortfolioRead"] = []
-    watchlists: List["WatchlistRead"] = []
+    email: EmailStr
 
     class Config:
-        orm_mode = True
+        from_attributes = True
