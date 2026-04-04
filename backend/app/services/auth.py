@@ -1,24 +1,12 @@
-from fastapi import HTTPException, status, Depends
+from fastapi import HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from app.models.user import User
 from app.schemas.user import UserCreate, UserOut
-from app.core.database import SessionLocal
 from app.utils.security import verify_password, get_password_hash, create_access_token
 from sqlalchemy.orm import Session
 
 class AuthService:
-    def __init__(self):
-        pass
-
-    def get_db(self):
-        db = SessionLocal()
-        try:
-            yield db
-        finally:
-            db.close()
-
-    def register_user(self, user: UserCreate):
-        db: Session = next(self.get_db())
+    def register_user(self, user: UserCreate, db: Session):
         # Check if user already exists
         existing = db.query(User).filter(User.email == user.email).first()
         if existing:
@@ -31,8 +19,7 @@ class AuthService:
         db.refresh(db_user)
         return UserOut(id=db_user.id, email=db_user.email)
 
-    def login_user(self, form_data: OAuth2PasswordRequestForm):
-        db: Session = next(self.get_db())
+    def login_user(self, form_data: OAuth2PasswordRequestForm, db: Session):
         user = db.query(User).filter(User.email == form_data.username).first()
         if not user or not verify_password(form_data.password, user.password_hash):
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
