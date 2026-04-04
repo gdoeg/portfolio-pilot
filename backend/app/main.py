@@ -14,11 +14,11 @@ from app.models import user, portfolio, transaction, watchlist, watchlist_item, 
 # Create FastAPI app instance
 app = FastAPI(title="Portfolio Pilot API")
 
-print("Registered tables:", Base.metadata.tables.keys())
-
-
-Base.metadata.create_all(bind=engine)
-
+@app.on_event("startup")
+def on_startup() -> None:
+    """Initialize database schema on application startup."""
+    print("Registered tables:", Base.metadata.tables.keys())
+    Base.metadata.create_all(bind=engine)
 # Enable CORS for local frontend development
 app.add_middleware(
     CORSMiddleware,
