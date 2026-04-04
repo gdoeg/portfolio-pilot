@@ -6,8 +6,11 @@ from pydantic_settings import BaseSettings
 from functools import lru_cache
 
 class Settings(BaseSettings):
-    database_url: str 
+    database_url: str
     secret_key: str = "dev-secret"
+    # Alpha Vantage API key – set ALPHA_VANTAGE_API_KEY in your environment or .env file.
+    # Obtain a free key at https://www.alphavantage.co/support/#api-key
+    alpha_vantage_api_key: str = ""
 
     class Config:
         env_file = ".env"
