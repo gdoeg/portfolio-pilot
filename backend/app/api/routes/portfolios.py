@@ -74,5 +74,5 @@ def get_portfolio_performance(
             detail="Portfolio not found.",
         )
 
-    performance = compute_portfolio_performance(str(portfolio_id), db)
+    performance = compute_portfolio_performance(portfolio_id, db)
     return performance

@@ -8,6 +8,7 @@ Alpha Vantage directly, keeping calculation logic decoupled from I/O.
 
 import logging
 from typing import Optional
+from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.models.transaction import Transaction, TransactionType
@@ -16,7 +17,7 @@ from app.services.market_data import get_stock_price
 logger = logging.getLogger(__name__)
 
 
-def compute_portfolio_performance(portfolio_id: str, db: Session) -> dict:
+def compute_portfolio_performance(portfolio_id: UUID, db: Session) -> dict:
     """Compute per-symbol and portfolio-level performance for *portfolio_id*.
 
     Per-symbol metrics:
@@ -82,35 +83,36 @@ def compute_portfolio_performance(portfolio_id: str, db: Session) -> dict:
         if net_shares <= 0:
             continue
 
-        total_invested = round(data["total_cost"], 2)
-        avg_cost = round(total_invested / net_shares, 4)
+        # Use full precision internally; only round at the serialization step below.
+        raw_total_invested = data["total_cost"]
+        avg_cost = raw_total_invested / net_shares
 
         current_price = get_stock_price(sym)
 
         if current_price is not None:
-            current_value: Optional[float] = round(current_price * net_shares, 2)
-            unrealized_gain_loss: Optional[float] = round(current_value - total_invested, 2)
+            current_value_raw = current_price * net_shares
+            unrealized_raw: Optional[float] = current_value_raw - raw_total_invested
         else:
             logger.warning("Could not fetch price for %s; gain/loss will be None.", sym)
-            current_value = None
-            unrealized_gain_loss = None
+            current_value_raw = None
+            unrealized_raw = None
 
         holdings.append(
             {
                 "symbol": sym,
                 "shares": net_shares,
-                "avg_cost": avg_cost,
-                "total_invested": total_invested,
+                "avg_cost": round(avg_cost, 4),
+                "total_invested": round(raw_total_invested, 2),
                 "current_price": current_price,
-                "current_value": current_value,
-                "unrealized_gain_loss": unrealized_gain_loss,
+                "current_value": round(current_value_raw, 2) if current_value_raw is not None else None,
+                "unrealized_gain_loss": round(unrealized_raw, 2) if unrealized_raw is not None else None,
             }
         )
 
-        portfolio_total_invested += total_invested
+        portfolio_total_invested += raw_total_invested
         if portfolio_total_value is not None:
-            if current_value is not None:
-                portfolio_total_value += current_value
+            if current_value_raw is not None:
+                portfolio_total_value += current_value_raw
             else:
                 # Cannot compute a meaningful total if any symbol is missing a price
                 portfolio_total_value = None
