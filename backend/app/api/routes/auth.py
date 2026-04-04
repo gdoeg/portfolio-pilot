@@ -5,13 +5,13 @@ from app.services.auth import AuthService
 from app.utils.security import get_current_user
 
 # Create API router for authentication endpoints
-router = APIRouter(prefix="/auth", tags=["auth"])
+router = APIRouter(tags=["auth"])
 
 # Initialize AuthService
 auth_service = AuthService()
 
 # OAuth2 scheme for token extraction
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
 @router.post("/register", response_model=UserOut)
 def register(user: UserCreate):
