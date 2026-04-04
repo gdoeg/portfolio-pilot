@@ -22,4 +22,4 @@ class TransactionRead(TransactionBase, TimestampSchema):
     portfolio_id: UUID4
 
     class Config:
-        orm_mode = True
+        from_attributes = True

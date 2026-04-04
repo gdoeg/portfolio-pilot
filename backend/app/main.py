@@ -8,10 +8,17 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import auth, portfolios, transactions, stocks, ai
 from app.core.config import settings
+from app.core.database import Base, engine
+from app.models import user, portfolio, transaction, watchlist, watchlist_item, ai_conversation
 
 # Create FastAPI app instance
 app = FastAPI(title="Portfolio Pilot API")
 
+@app.on_event("startup")
+def on_startup() -> None:
+    """Initialize database schema on application startup."""
+    print("Registered tables:", Base.metadata.tables.keys())
+    Base.metadata.create_all(bind=engine)
 # Enable CORS for local frontend development
 app.add_middleware(
     CORSMiddleware,
