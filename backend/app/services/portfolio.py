@@ -57,7 +57,7 @@ def compute_portfolio_performance(portfolio_id: UUID, db: Session) -> dict:
             symbol_data[sym]["total_cost"] += txn.quantity * txn.price_per_share
         elif txn.transaction_type == TransactionType.sell:
             # Reduce shares; cost basis released is proportional to the current average cost.
-            # For simplicity we track only remaining invested capital using an average-cost method.
+            # We use the average-cost method to track remaining invested capital.
             current_shares = symbol_data[sym]["total_shares"]
             sell_qty = txn.quantity
             if sell_qty > current_shares:
