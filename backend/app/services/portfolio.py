@@ -58,10 +58,17 @@ def compute_portfolio_performance(portfolio_id: str, db: Session) -> dict:
             # Reduce shares; cost basis released is proportional to avg cost at time of sale.
             # For simplicity we track only remaining invested capital (FIFO approximation).
             current_shares = symbol_data[sym]["total_shares"]
+            sell_qty = txn.quantity
+            if sell_qty > current_shares:
+                logger.warning(
+                    "Sell quantity %d for %s exceeds held shares %d; clamping to held amount.",
+                    sell_qty, sym, current_shares,
+                )
+                sell_qty = current_shares
             if current_shares > 0:
                 avg_cost = symbol_data[sym]["total_cost"] / current_shares
-                symbol_data[sym]["total_cost"] -= avg_cost * txn.quantity
-            symbol_data[sym]["total_shares"] -= txn.quantity
+                symbol_data[sym]["total_cost"] -= avg_cost * sell_qty
+            symbol_data[sym]["total_shares"] -= sell_qty
 
     # Build per-symbol holdings list
     holdings = []
@@ -76,7 +83,7 @@ def compute_portfolio_performance(portfolio_id: str, db: Session) -> dict:
             continue
 
         total_invested = round(data["total_cost"], 2)
-        avg_cost = round(total_invested / net_shares, 4) if net_shares else 0.0
+        avg_cost = round(total_invested / net_shares, 4)
 
         current_price = get_stock_price(sym)
 

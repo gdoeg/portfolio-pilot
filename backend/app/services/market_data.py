@@ -5,12 +5,13 @@ External dependency: Alpha Vantage (https://www.alphavantage.co/)
 Required environment variable:
     ALPHA_VANTAGE_API_KEY – your Alpha Vantage API key.
 
-TODO: Add rate-limiting logic (Alpha Vantage free tier allows 25 requests/day and 5 req/min).
+TODO: Add rate-limiting logic (Alpha Vantage free tier allows 25 requests/day and 5 req/min for the standard plan).
 TODO: Replace in-memory cache with a shared caching layer (e.g. Redis) for multi-process deployments.
 TODO: Use batch/bulk endpoints when Alpha Vantage introduces them for better scaling.
 """
 
 import logging
+import threading
 import requests
 from typing import Optional
 from app.core.config import settings
@@ -21,7 +22,9 @@ ALPHA_VANTAGE_BASE_URL = "https://www.alphavantage.co/query"
 
 # In-memory cache for stock prices within a single request/execution context.
 # Prevents redundant API calls for the same symbol during one portfolio calculation.
+# Protected by a lock for thread-safety in multi-threaded server environments.
 _price_cache: dict[str, float] = {}
+_cache_lock = threading.Lock()
 
 
 def get_stock_price(symbol: str) -> Optional[float]:
@@ -36,10 +39,11 @@ def get_stock_price(symbol: str) -> Optional[float]:
     """
     symbol = symbol.upper()
 
-    # Return cached value if already fetched this execution
-    if symbol in _price_cache:
-        logger.debug("Cache hit for symbol %s", symbol)
-        return _price_cache[symbol]
+    # Return cached value if already fetched this execution (thread-safe read)
+    with _cache_lock:
+        if symbol in _price_cache:
+            logger.debug("Cache hit for symbol %s", symbol)
+            return _price_cache[symbol]
 
     api_key = settings.alpha_vantage_api_key
     if not api_key:
@@ -67,7 +71,8 @@ def get_stock_price(symbol: str) -> Optional[float]:
             return None
 
         price = float(price_str)
-        _price_cache[symbol] = price
+        with _cache_lock:
+            _price_cache[symbol] = price
         logger.debug("Fetched price for %s: %.4f", symbol, price)
         return price
 
@@ -80,8 +85,9 @@ def get_stock_price(symbol: str) -> Optional[float]:
 
 
 def clear_price_cache() -> None:
-    """Clear the in-memory price cache.
+    """Clear the in-memory price cache (thread-safe).
 
     Useful for tests or when a fresh fetch is required without restarting the process.
     """
-    _price_cache.clear()
+    with _cache_lock:
+        _price_cache.clear()
