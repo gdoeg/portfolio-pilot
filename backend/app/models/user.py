@@ -10,5 +10,5 @@ class User(Base, TimestampMixin):
     id = Column(UUID(as_uuid=True), primary_key=True, default=default_uuid, unique=True, nullable=False)
     email = Column(String, unique=True, nullable=False, index=True)
     password_hash = Column(String, nullable=False)
-    portfolios = relationship("Portfolio", back_populates="user")
-    watchlists = relationship("Watchlist", back_populates="user")
+    portfolios = relationship("Portfolio", back_populates="user", cascade="all, delete-orphan")
+    watchlists = relationship("Watchlist", back_populates="user", cascade="all, delete-orphan")
