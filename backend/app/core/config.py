@@ -1,6 +1,6 @@
 """
 Configuration loader for environment variables using pydantic.
-Loads variables from .env file at project root.
+Loads variables from the .env file in the backend directory.
 """
 from functools import lru_cache
 from pathlib import Path
