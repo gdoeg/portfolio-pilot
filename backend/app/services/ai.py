@@ -99,14 +99,18 @@ def _build_prompt(data: PortfolioInsightInput) -> str:
 
     holdings_lines = ""
     for h in data.top_holdings:
-        holdings_lines += f"  - {h['symbol']}: {h['weight'] * 100:.1f}% of portfolio\n"
+        symbol = h.get("symbol", "")
+        weight = h.get("weight")
+        if not symbol or weight is None:
+            continue
+        holdings_lines += f"  - {symbol}: {weight * 100:.1f}% of portfolio\n"
 
     allocation_lines = ""
     for label, weight in data.allocation.items():
         allocation_lines += f"  - {label}: {weight * 100:.1f}%\n"
 
     concentration_warning = ""
-    concentrated = [h for h in data.top_holdings if h["weight"] > 0.30]
+    concentrated = [h for h in data.top_holdings if h.get("weight", 0) > 0.30 and h.get("symbol")]
     if concentrated:
         symbols = ", ".join(h["symbol"] for h in concentrated)
         concentration_warning = (
@@ -177,7 +181,7 @@ def _build_fallback_summary(data: PortfolioInsightInput) -> str:
         daily_str = f" It moved {direction} {abs(data.daily_change_percent):.2f}% today."
 
     # Concentration risk
-    concentrated = [h for h in data.top_holdings if h["weight"] > 0.30]
+    concentrated = [h for h in data.top_holdings if h.get("weight", 0) > 0.30 and h.get("symbol")]
     concentration_str = ""
     if concentrated:
         symbols = " and ".join(h["symbol"] for h in concentrated)
@@ -229,11 +233,12 @@ def generate_portfolio_insights(data: PortfolioInsightInput) -> dict:
     if errors:
         logger.warning("PortfolioInsightInput validation errors: %s", errors)
 
-    prompt = _build_prompt(data)
     configured_provider = settings.ai_provider.lower().strip() or "groq"
     provider = "groq"
 
     try:
+        prompt = _build_prompt(data)
+
         if configured_provider != provider:
             logger.warning("Unsupported AI_PROVIDER '%s'; using '%s'.", configured_provider, provider)
 
