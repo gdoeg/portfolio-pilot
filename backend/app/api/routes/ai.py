@@ -5,7 +5,7 @@ All business logic lives in :mod:`app.services.ai`.  This module only handles
 HTTP concerns: request parsing, response serialisation, and authentication.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from typing import Optional
 
