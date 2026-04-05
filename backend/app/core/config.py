@@ -1,9 +1,11 @@
 """
 Configuration loader for environment variables using pydantic.
-Loads variables from .env file at project root.
+Loads variables from the .env file in the backend directory.
 """
-from pydantic_settings import BaseSettings
 from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     database_url: str
@@ -12,8 +14,13 @@ class Settings(BaseSettings):
     # Obtain a free key at https://www.alphavantage.co/support/#api-key
     alpha_vantage_api_key: str = ""
 
+    # AI provider settings.
+    ai_provider: str = "groq"
+    groq_api_key: str = ""
+    groq_model: str = "llama-3.3-70b-versatile"
+
     class Config:
-        env_file = ".env"
+        env_file = str(Path(__file__).resolve().parents[2] / ".env")
 
 @lru_cache()
 def get_settings():
