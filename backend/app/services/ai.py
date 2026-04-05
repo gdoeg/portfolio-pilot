@@ -2,12 +2,11 @@
 AI insights service: generates human-readable portfolio summaries.
 
 The service accepts structured portfolio performance data and returns a concise,
-professional summary via an AI provider (OpenAI or Gemini).  Provider selection
-is driven by the ``AI_PROVIDER`` environment variable (default: ``"openai"``).
+professional summary via Groq.
 
 Fallback behaviour
 ------------------
-If the configured provider is unavailable (missing API key, network error, etc.)
+If Groq is unavailable (missing API key, network error, etc.)
 the service returns a deterministic rule-based summary built from the same input
 data.  No exception is ever raised to the caller.
 
@@ -17,13 +16,14 @@ Every public call returns::
 
     {
         "summary": str,        # 3-6 sentence human-readable portfolio summary
-        "provider": str,       # "openai" | "gemini" | "fallback"
+        "provider": str,       # "groq"
         "used_fallback": bool  # True when the rule-based path was taken
     }
 """
 
 import logging
 from typing import Optional
+from groq import Groq
 
 from app.core.config import settings
 
@@ -136,39 +136,25 @@ def _build_prompt(data: PortfolioInsightInput) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Provider helpers
+# Groq helper
 # ---------------------------------------------------------------------------
 
-def _call_openai(prompt: str) -> str:
-    """Send *prompt* to OpenAI ChatCompletion and return the response text.
+def _call_groq(prompt: str) -> str:
+    """Send *prompt* to Groq chat completions and return the response text.
 
     Raises an exception on any failure so the caller can trigger fallback.
-    Requires ``OPENAI_API_KEY`` to be set.
+    Requires ``GROQ_API_KEY`` to be set.
     """
-    import openai  # imported lazily to keep startup fast when not configured
-
-    client = openai.OpenAI(api_key=settings.openai_api_key)
+    client = Groq(api_key=settings.groq_api_key)
     response = client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=[{"role": "user", "content": prompt}],
-        max_tokens=300,
-        temperature=0.3,
+        model=settings.groq_model,
+        messages=[
+            {"role": "system", "content": "You are a helpful financial assistant."},
+            {"role": "user", "content": prompt},
+        ],
+        temperature=0.7,
     )
-    return response.choices[0].message.content.strip()
-
-
-def _call_gemini(prompt: str) -> str:
-    """Send *prompt* to Google Gemini and return the response text.
-
-    Raises an exception on any failure so the caller can trigger fallback.
-    Requires ``GEMINI_API_KEY`` to be set.
-    """
-    import google.generativeai as genai  # imported lazily
-
-    genai.configure(api_key=settings.gemini_api_key)
-    model = genai.GenerativeModel("gemini-1.5-flash")
-    response = model.generate_content(prompt)
-    return response.text.strip()
+    return (response.choices[0].message.content or "").strip()
 
 
 # ---------------------------------------------------------------------------
@@ -225,10 +211,9 @@ def _build_fallback_summary(data: PortfolioInsightInput) -> str:
 def generate_portfolio_insights(data: PortfolioInsightInput) -> dict:
     """Generate a human-readable portfolio summary and return a structured response.
 
-    The function selects the AI provider based on the ``AI_PROVIDER`` setting
-    (``"openai"`` or ``"gemini"``).  If the provider call fails for any reason
-    (missing key, network error, etc.) it silently falls back to a deterministic
-    rule-based summary.
+    The function uses Groq for summary generation. If the provider call fails for
+    any reason (missing key, network error, etc.) it silently falls back to a
+    deterministic rule-based summary.
 
     Parameters
     ----------
@@ -245,29 +230,21 @@ def generate_portfolio_insights(data: PortfolioInsightInput) -> dict:
         logger.warning("PortfolioInsightInput validation errors: %s", errors)
 
     prompt = _build_prompt(data)
-    provider = settings.ai_provider.lower().strip()
+    configured_provider = settings.ai_provider.lower().strip() or "groq"
+    provider = "groq"
 
     try:
-        if provider == "openai":
-            if not settings.openai_api_key:
-                raise ValueError("OPENAI_API_KEY is not set.")
-            logger.info("Calling OpenAI for portfolio insights.")
-            summary = _call_openai(prompt)
-            return {"summary": summary, "provider": "openai", "used_fallback": False}
+        if configured_provider != provider:
+            logger.warning("Unsupported AI_PROVIDER '%s'; using '%s'.", configured_provider, provider)
 
-        if provider == "gemini":
-            if not settings.gemini_api_key:
-                raise ValueError("GEMINI_API_KEY is not set.")
-            logger.info("Calling Gemini for portfolio insights.")
-            summary = _call_gemini(prompt)
-            return {"summary": summary, "provider": "gemini", "used_fallback": False}
+        if not settings.groq_api_key:
+            raise ValueError("GROQ_API_KEY is not set.")
 
-        logger.warning("Unknown AI_PROVIDER '%s'; using fallback.", provider)
-
-    except Exception as exc:  # noqa: BLE001
-        logger.warning(
-            "AI provider '%s' call failed (%s); returning fallback summary.", provider, exc
-        )
+        logger.info("Calling Groq for portfolio insights.")
+        summary = _call_groq(prompt)
+        return {"summary": summary, "provider": provider, "used_fallback": False}
+    except Exception:  # noqa: BLE001
+        logger.exception("Groq call failed; returning fallback summary.")
 
     summary = _build_fallback_summary(data)
-    return {"summary": summary, "provider": "fallback", "used_fallback": True}
+    return {"summary": summary, "provider": provider, "used_fallback": True}
