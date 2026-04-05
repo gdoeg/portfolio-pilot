@@ -6,7 +6,7 @@ PortfolioPilot is a full-stack, AI-powered portfolio management platform.
 - **Frontend:** Next.js (React + TypeScript + Tailwind CSS)
 - **Backend:** FastAPI (Python)
 - **Database:** PostgreSQL (Supabase)
-- **AI:** OpenAI or Gemini (planned)
+- **AI:** Groq (llama-3.3-70b-versatile) with deterministic fallback
 
 ## Structure
 
@@ -34,10 +34,9 @@ backend/    # FastAPI app (Python)
 - Frontend: See `frontend/` for Next.js setup
 - Backend: See `backend/app/` for FastAPI setup
 - Database: Connect to Supabase/PostgreSQL (not included here)
-- AI: Integration planned (OpenAI, Gemini)
+- AI: Set `GROQ_API_KEY` in your environment or `backend/.env`. Falls back to a deterministic rule-based summary when unavailable.
 
 ## TODO
-- Implement authentication, portfolios, transactions, stocks, and AI features
 - Add database models and API endpoints
 - Connect frontend to backend
 - Add tests and CI/CD
