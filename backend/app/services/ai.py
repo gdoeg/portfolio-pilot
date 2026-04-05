@@ -183,7 +183,7 @@ def _build_fallback_summary(data: PortfolioInsightInput) -> str:
         symbols = " and ".join(h["symbol"] for h in concentrated)
         concentration_str = (
             f" Concentration risk is elevated: {symbols} "
-            f"{'each account' if len(concentrated) == 1 else 'accounts'} for more than "
+            f"{'accounts' if len(concentrated) == 1 else 'each account'} for more than "
             f"30% of the portfolio."
         )
 
