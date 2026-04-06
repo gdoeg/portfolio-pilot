@@ -1,0 +1,56 @@
+"use client";
+
+import * as React from "react"
+import { type VariantProps } from "class-variance-authority"
+import { motion } from "framer-motion"
+import { Slot } from "radix-ui"
+
+import { cn } from "@/lib/utils"
+import { buttonVariants } from "@/components/ui/buttonVariants"
+
+function Button({
+  className,
+  variant = "default",
+  size = "default",
+  asChild = false,
+  ...props
+}: React.ComponentProps<"button"> &
+  VariantProps<typeof buttonVariants> & {
+    asChild?: boolean
+  }) {
+  const [mounted, setMounted] = React.useState(false)
+  const classes = cn(buttonVariants({ variant, size, className }))
+
+  React.useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  if (asChild) {
+    const Comp = Slot.Root
+
+    return (
+      <Comp
+        data-slot="button"
+        data-variant={variant}
+        data-size={size}
+        className={classes}
+        {...props}
+      />
+    )
+  }
+
+  return (
+    <motion.button
+      data-slot="button"
+      data-variant={variant}
+      data-size={size}
+      className={classes}
+      whileHover={mounted ? { y: -2, scale: 1.01 } : undefined}
+      whileTap={mounted ? { scale: 0.99 } : undefined}
+      {...props}
+    />
+  )
+}
+
+export { Button, buttonVariants }
+export default Button
