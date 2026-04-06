@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "shadcn/tailwind.css";
 
+/* Shadcn-compatible global styles are vendored in this file. */
 @custom-variant dark (&:is(.dark *));
 
 :root {
