@@ -65,7 +65,7 @@ export default function AIAssistantPage() {
   }
 
   return (
-      <div className="flex min-h-screen flex-col gap-3 sm:gap-3">
+      <div className="flex flex-1 flex-col gap-3 sm:gap-3">
         <FadeIn>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-3">
           <div className="max-w-3xl">
