@@ -1,8 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { Sparkles } from "lucide-react";
+
 import ChatMessage from "@/components/ai/ChatMessage";
 import ChatInput from "@/components/ai/ChatInput";
+import Badge from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { FadeIn } from "@/components/ui/motion";
 
 // TODO: Replace with real API call via apiClient.ai.chat()
 // TODO: Add streaming support (SSE / ReadableStream)
@@ -59,58 +65,67 @@ export default function AIAssistantPage() {
   }
 
   return (
-    <div className="flex h-full flex-col gap-4">
-      <div>
-        <h1 className="text-2xl font-bold text-white">AI Assistant</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Ask questions about your portfolio in plain English
-        </p>
-      </div>
+      <div className="flex min-h-screen flex-col gap-3 sm:gap-3">
+        <FadeIn>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-3">
+          <div className="max-w-3xl">
+            <div className="mb-2.5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/6 px-3 py-1 text-[11px] uppercase tracking-[0.18em] text-sky-100 backdrop-blur-xl">
+              <Sparkles className="size-3.5 text-violet-300" />
+              AI copiloting
+            </div>
+            <h1 className="text-2xl font-semibold text-white sm:text-2xl lg:text-2xl">AI Assistant</h1>
+            <p className="mt-2 text-base leading-5 text-slate-400 sm:text-base">
+              Ask portfolio questions in plain English and get fast, grounded guidance.
+            </p>
+          </div>
+        </div>
+      </FadeIn>
 
-      {/* Chat area */}
-      <div className="flex flex-1 flex-col overflow-hidden rounded-xl border border-[#1e2d45] bg-[#0f1829]">
-        {/* Messages */}
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
-          {messages.map((m) => (
-            <ChatMessage
-              key={m.id}
-              role={m.role}
-              content={m.content}
-              timestamp={m.timestamp}
-            />
-          ))}
-          {isLoading && (
-            <div className="flex items-center gap-2 text-sm text-slate-400">
-              <span className="animate-pulse">●</span>
-              <span className="animate-pulse delay-75">●</span>
-              <span className="animate-pulse delay-150">●</span>
+        <Card className="glass-panel-strong flex flex-1 flex-col overflow-hidden" glow>
+          <CardHeader className="border-b border-white/10 pb-3">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <CardTitle>Conversation</CardTitle>
+            <Badge variant="info">Live context</Badge>
+          </div>
+        </CardHeader>
+
+        <CardContent className="flex flex-1 flex-col px-0 pb-0">
+          <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3 sm:px-4">
+            {messages.map((m) => (
+              <ChatMessage
+                key={m.id}
+                role={m.role}
+                content={m.content}
+                timestamp={m.timestamp}
+              />
+            ))}
+            {isLoading && (
+              <div className="flex items-center gap-2 text-sm text-slate-400">
+                <span className="animate-pulse">●</span>
+                <span className="animate-pulse delay-75">●</span>
+                <span className="animate-pulse delay-150">●</span>
+              </div>
+            )}
+          </div>
+
+          {messages.length <= 1 && (
+            <div className="border-t border-white/10 px-4 py-3 sm:px-4">
+              <p className="mb-2.5 text-xs uppercase tracking-[0.18em] text-slate-500">Suggested questions</p>
+              <div className="flex flex-wrap gap-2">
+                {SUGGESTED_PROMPTS.map((p) => (
+                  <Button key={p} onClick={() => handleSend(p)} variant="secondary" size="xs">
+                    {p}
+                  </Button>
+                ))}
+              </div>
             </div>
           )}
-        </div>
 
-        {/* Suggested prompts */}
-        {messages.length <= 1 && (
-          <div className="border-t border-[#1e2d45] px-5 py-3">
-            <p className="mb-2 text-xs text-slate-500">Suggested questions</p>
-            <div className="flex flex-wrap gap-2">
-              {SUGGESTED_PROMPTS.map((p) => (
-                <button
-                  key={p}
-                  onClick={() => handleSend(p)}
-                  className="rounded-full border border-[#1e2d45] px-3 py-1 text-xs text-slate-300 transition hover:border-emerald-400 hover:text-emerald-400"
-                >
-                  {p}
-                </button>
-              ))}
-            </div>
+          <div className="border-t border-white/10 p-3 sm:p-3">
+            <ChatInput onSend={handleSend} disabled={isLoading} />
           </div>
-        )}
-
-        {/* Input */}
-        <div className="border-t border-[#1e2d45] p-4">
-          <ChatInput onSend={handleSend} disabled={isLoading} />
-        </div>
-      </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

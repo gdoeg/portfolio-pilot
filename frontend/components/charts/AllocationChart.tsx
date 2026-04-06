@@ -3,6 +3,8 @@
 // TODO: Replace placeholder with real pie/donut chart (e.g. Recharts PieChart)
 // TODO: Fetch allocation data from GET /api/portfolio/:id/allocation
 
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+
 interface Allocation {
   label: string;
   percentage: number;
@@ -23,20 +25,21 @@ const PLACEHOLDER_DATA: Allocation[] = [
 
 export default function AllocationChart({ data = PLACEHOLDER_DATA }: AllocationChartProps) {
   return (
-    <div className="rounded-xl border border-[#1e2d45] bg-[#0f1829] p-5">
-      <h2 className="mb-4 font-semibold text-white">Asset Allocation</h2>
+    <Card glow className="h-full w-full">
+      <CardHeader className="px-4 pt-4 md:px-6 md:pt-6 2xl:px-8 2xl:pt-8">
+        <CardTitle className="text-lg md:text-xl 2xl:text-2xl">Asset Allocation</CardTitle>
+      </CardHeader>
 
-      {/* TODO: Replace with actual donut chart */}
-      <div className="space-y-3">
+      <CardContent className="space-y-3 px-4 pb-4 md:space-y-4 md:px-6 md:pb-6 2xl:space-y-5 2xl:px-8 2xl:pb-8">
         {data.map((item) => (
-          <div key={item.label}>
-            <div className="mb-1 flex justify-between text-xs">
+          <div key={item.label} className="h-full w-full">
+            <div className="mb-2 flex justify-between text-xs uppercase tracking-[0.16em] md:text-sm 2xl:text-sm">
               <span className="text-slate-300">{item.label}</span>
               <span className="font-medium text-white">{item.percentage}%</span>
             </div>
-            <div className="h-2 overflow-hidden rounded-full bg-[#1e2d45]">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-white/8 md:h-2.5 2xl:h-3">
               <div
-                className="h-full rounded-full transition-all"
+                className="h-full w-full rounded-full shadow-[0_0_24px_rgba(56,189,248,0.2)] transition-all"
                 style={{
                   width: `${item.percentage}%`,
                   backgroundColor: item.color,
@@ -45,7 +48,7 @@ export default function AllocationChart({ data = PLACEHOLDER_DATA }: AllocationC
             </div>
           </div>
         ))}
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 }

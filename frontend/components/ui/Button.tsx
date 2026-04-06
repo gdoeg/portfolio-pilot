@@ -1,66 +1,56 @@
-import { ButtonHTMLAttributes } from "react";
+"use client";
 
-// TODO: Replace with shadcn/ui Button when library is added
-type Variant = "primary" | "secondary" | "ghost" | "danger";
-type Size = "sm" | "md" | "lg";
+import * as React from "react"
+import { type VariantProps } from "class-variance-authority"
+import { motion } from "framer-motion"
+import { Slot } from "radix-ui"
 
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: Variant;
-  size?: Size;
-  loading?: boolean;
-}
+import { cn } from "@/lib/utils"
+import { buttonVariants } from "@/components/ui/buttonVariants"
 
-const variantClasses: Record<Variant, string> = {
-  primary: "bg-emerald-500 text-white hover:bg-emerald-400",
-  secondary: "border border-[#1e2d45] text-slate-300 hover:border-emerald-400 hover:text-white",
-  ghost: "text-slate-400 hover:bg-[#1e2d45] hover:text-white",
-  danger: "bg-red-500/10 text-red-400 hover:bg-red-500/20",
-};
-
-const sizeClasses: Record<Size, string> = {
-  sm: "px-3 py-1.5 text-xs",
-  md: "px-4 py-2 text-sm",
-  lg: "px-6 py-3 text-base",
-};
-
-export default function Button({
-  children,
-  variant = "primary",
-  size = "md",
-  loading = false,
-  disabled,
-  className = "",
+function Button({
+  className,
+  variant = "default",
+  size = "default",
+  asChild = false,
   ...props
-}: ButtonProps) {
+}: React.ComponentProps<"button"> &
+  VariantProps<typeof buttonVariants> & {
+    asChild?: boolean
+  }) {
+  const [mounted, setMounted] = React.useState(false)
+  const classes = cn(buttonVariants({ variant, size, className }))
+
+  React.useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  if (asChild) {
+    const Comp = Slot.Root
+
+    return (
+      <Comp
+        data-slot="button"
+        data-variant={variant}
+        data-size={size}
+        className={classes}
+        {...props}
+      />
+    )
+  }
+
   return (
-    <button
-      disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg font-medium transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
+    <motion.button
+      data-slot="button"
+      data-variant={variant}
+      data-size={size}
+      className={classes}
+      whileHover={mounted ? { y: -2, scale: 1.01 } : undefined}
+      whileTap={mounted ? { scale: 0.99 } : undefined}
       {...props}
-    >
-      {loading && (
-        <svg
-          className="h-4 w-4 animate-spin"
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 24 24"
-        >
-          <circle
-            className="opacity-25"
-            cx="12"
-            cy="12"
-            r="10"
-            stroke="currentColor"
-            strokeWidth="4"
-          />
-          <path
-            className="opacity-75"
-            fill="currentColor"
-            d="M4 12a8 8 0 018-8v8H4z"
-          />
-        </svg>
-      )}
-      {children}
-    </button>
-  );
+    />
+  )
 }
+
+export { Button, buttonVariants }
+export default Button

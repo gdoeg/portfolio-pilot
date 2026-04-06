@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Badge from "@/components/ui/Badge";
+import { Card, CardContent } from "@/components/ui/Card";
 
 interface PortfolioCardProps {
   id: string;
@@ -21,14 +22,15 @@ export default function PortfolioCard({
 }: PortfolioCardProps) {
   return (
     <Link href={`/portfolio/${id}`}>
-      <div className="group rounded-xl border border-[#1e2d45] bg-[#0f1829] p-5 transition hover:border-emerald-400/50 hover:shadow-lg hover:shadow-emerald-400/5">
-        <div className="mb-3 flex items-start justify-between">
+      <Card interactive glow className="h-full">
+        <CardContent className="pb-5 pt-5">
+        <div className="mb-4 flex items-start justify-between gap-4">
           <div>
-            <h3 className="font-semibold text-white group-hover:text-emerald-400 transition">
+            <h3 className="font-semibold text-white transition group-hover:text-sky-100">
               {name}
             </h3>
             {description && (
-              <p className="mt-0.5 text-xs text-slate-500">{description}</p>
+              <p className="mt-1 text-xs text-slate-500">{description}</p>
             )}
           </div>
           <Badge variant={change >= 0 ? "success" : "danger"}>
@@ -36,10 +38,11 @@ export default function PortfolioCard({
           </Badge>
         </div>
 
-        <p className="text-2xl font-bold tracking-tight text-white">{totalValue}</p>
+        <p className="text-3xl font-semibold tracking-tight text-white">{totalValue}</p>
 
-        <p className="mt-3 text-xs text-slate-500">{assetCount} holdings</p>
-      </div>
+        <p className="mt-3 text-xs uppercase tracking-[0.18em] text-slate-500">{assetCount} holdings</p>
+        </CardContent>
+      </Card>
     </Link>
   );
 }

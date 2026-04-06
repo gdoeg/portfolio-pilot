@@ -2,7 +2,10 @@ import HoldingRow from "@/components/portfolio/HoldingRow";
 import PortfolioChart from "@/components/charts/PortfolioChart";
 import AllocationChart from "@/components/charts/AllocationChart";
 import Badge from "@/components/ui/Badge";
-import Button from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Input } from "@/components/ui/Input";
+import { FadeIn } from "@/components/ui/motion";
 
 // TODO: Replace with real data fetched via apiClient.portfolios.get(id) and getHoldings(id)
 const PLACEHOLDER_HOLDINGS = [
@@ -21,79 +24,75 @@ export default async function PortfolioDetailPage({ params }: PortfolioDetailPag
   const { id } = await params;
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-white">Growth Portfolio</h1>
-            {/* TODO: Make name editable */}
-            <Badge variant="success">▲ 3.2%</Badge>
+    <div className="space-y-5 sm:space-y-6">
+      <FadeIn>
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <div className="max-w-3xl">
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-2xl font-semibold text-white sm:text-2xl lg:text-3xl">Growth Portfolio</h1>
+              <Badge variant="success">▲ 3.2%</Badge>
+            </div>
+            <p className="mt-2 text-base leading-5 text-slate-400 sm:text-base">Portfolio ID: {id}</p>
           </div>
-          <p className="mt-1 text-sm text-slate-400">Portfolio ID: {id}</p>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <Button variant="primary" size="sm" className="w-full sm:w-auto">+ Add holding</Button>
+            <Button variant="secondary" size="sm" className="w-full sm:w-auto">Edit</Button>
+          </div>
         </div>
-        <div className="flex gap-2">
-          {/* TODO: Open add holding modal */}
-          <Button variant="primary" size="sm">+ Add holding</Button>
-          {/* TODO: Open edit portfolio modal */}
-          <Button variant="secondary" size="sm">Edit</Button>
-        </div>
-      </div>
+      </FadeIn>
 
-      {/* Summary cards */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-3 sm:gap-3">
         {[
           { label: "Total Value", value: "$48,320.00" },
           { label: "Total Gain", value: "+$8,120.00" },
           { label: "Holdings", value: "12" },
         ].map((s) => (
-          <div key={s.label} className="rounded-xl border border-[#1e2d45] bg-[#0f1829] p-5">
-            <p className="text-sm text-slate-400">{s.label}</p>
-            <p className="mt-1 text-2xl font-bold text-white">{s.value}</p>
-          </div>
+          <Card key={s.label} interactive glow>
+            <CardContent className="pb-4 pt-4">
+              <p className="text-sm text-slate-400">{s.label}</p>
+              <p className="mt-2 text-2xl font-semibold text-white sm:text-2xl">{s.value}</p>
+            </CardContent>
+          </Card>
         ))}
       </div>
 
-      {/* Charts */}
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-3 sm:gap-3 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <PortfolioChart title="Portfolio Performance" />
         </div>
         <AllocationChart />
       </div>
 
-      {/* Holdings table */}
-      <div className="rounded-xl border border-[#1e2d45] bg-[#0f1829]">
-        <div className="flex items-center justify-between border-b border-[#1e2d45] px-5 py-4">
-          <h2 className="font-semibold text-white">Holdings</h2>
-          {/* TODO: Add search / filter */}
-          <input
-            type="search"
-            placeholder="Search holdings..."
-            className="rounded-lg border border-[#1e2d45] bg-[#0a1020] px-3 py-1.5 text-xs text-white placeholder-slate-500 outline-none focus:border-emerald-400"
-          />
-        </div>
+      <Card glow>
+        <CardHeader className="gap-3 border-b border-white/10 pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <CardTitle>Holdings</CardTitle>
+          <div className="w-full sm:max-w-xs">
+            <Input type="search" placeholder="Search holdings..." />
+          </div>
+        </CardHeader>
 
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead>
-              <tr className="text-left text-xs text-slate-500">
-                <th className="py-3 pl-4 pr-2 font-medium">Asset</th>
-                <th className="px-2 py-3 text-right font-medium">Qty</th>
-                <th className="px-2 py-3 text-right font-medium">Price</th>
-                <th className="px-2 py-3 text-right font-medium">Value</th>
-                <th className="px-2 py-3 text-right font-medium">Change</th>
-                <th className="px-2 py-3 pr-4 text-right font-medium">Alloc.</th>
-              </tr>
-            </thead>
-            <tbody>
-              {PLACEHOLDER_HOLDINGS.map((h) => (
-                <HoldingRow key={h.symbol} {...h} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+        <CardContent className="px-0 pb-0">
+          <div className="overflow-x-auto">
+            <table className="min-w-180 w-full">
+              <thead>
+                <tr className="text-left text-[11px] uppercase tracking-[0.18em] text-slate-500">
+                  <th className="py-3.5 pl-4 pr-3 font-medium">Asset</th>
+                  <th className="px-3 py-3.5 text-right font-medium">Qty</th>
+                  <th className="px-3 py-3.5 text-right font-medium">Price</th>
+                  <th className="px-3 py-3.5 text-right font-medium">Value</th>
+                  <th className="px-3 py-3.5 text-right font-medium">Change</th>
+                  <th className="px-3 py-3.5 pr-4 text-right font-medium">Alloc.</th>
+                </tr>
+              </thead>
+              <tbody>
+                {PLACEHOLDER_HOLDINGS.map((h) => (
+                  <HoldingRow key={h.symbol} {...h} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

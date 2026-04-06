@@ -1,6 +1,9 @@
 "use client";
 
 import { useState, FormEvent } from "react";
+import { ArrowUp } from "lucide-react";
+
+import { Button } from "@/components/ui/Button";
 
 interface ChatInputProps {
   onSend: (message: string) => void;
@@ -28,7 +31,7 @@ export default function ChatInput({
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex items-end gap-3 rounded-xl border border-[#1e2d45] bg-[#0f1829] p-3"
+      className="glass-panel flex items-end gap-1.5 rounded-[24px] p-2"
     >
       <textarea
         rows={1}
@@ -42,16 +45,16 @@ export default function ChatInput({
         }}
         placeholder={placeholder}
         disabled={disabled}
-        className="flex-1 resize-none bg-transparent text-sm text-white placeholder-slate-500 outline-none disabled:cursor-not-allowed"
+        className="max-h-32 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-1 text-sm leading-5 text-white placeholder:text-slate-500 outline-none disabled:cursor-not-allowed"
       />
-      <button
+      <Button
         type="submit"
         disabled={disabled || !value.trim()}
-        className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500 text-white transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
+        size="icon-sm"
         aria-label="Send message"
       >
-        ↑
-      </button>
+        <ArrowUp className="size-4" />
+      </Button>
     </form>
   );
 }
