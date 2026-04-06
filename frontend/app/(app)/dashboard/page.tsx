@@ -16,7 +16,7 @@ const PLACEHOLDER_STATS = [
 
 export default function DashboardPage() {
   return (
-    <div className="space-y-5 sm:space-y-6 2xl:space-y-8">
+    <div className="space-y-5 md:space-y-6">
       <FadeIn>
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-3">
           <div className="max-w-3xl">
@@ -28,9 +28,9 @@ export default function DashboardPage() {
         </div>
       </FadeIn>
 
-      <FadeInStagger className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3 lg:gap-3 xl:grid-cols-4 2xl:grid-cols-4 2xl:gap-5">
+      <FadeInStagger className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-4 2xl:gap-5">
         {PLACEHOLDER_STATS.map((s) => (
-          <div key={s.title} className="h-full w-full">
+          <div key={s.title} className="h-full">
             <StatsCard {...s} />
           </div>
         ))}

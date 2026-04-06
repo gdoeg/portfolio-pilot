@@ -56,7 +56,7 @@ export default function PortfolioChart({
       </CardHeader>
 
       <CardContent className="px-4 pb-4 md:px-6 md:pb-6 2xl:px-8 2xl:pb-8">
-        <div className="flex min-h-[280px] w-full items-end gap-2.5 rounded-[24px] border border-white/10 bg-slate-950/40 p-3 md:min-h-[360px] md:gap-3 md:p-4 2xl:min-h-[440px] 2xl:gap-4 2xl:p-6">
+        <div className="flex h-[240px] w-full items-end gap-2.5 rounded-[24px] border border-white/10 bg-slate-950/40 p-3 md:h-[300px] md:gap-3 md:p-4 2xl:h-[360px] 2xl:gap-4 2xl:p-6">
           {data.length === 0 ? (
             <div className="flex flex-1 items-center justify-center text-sm text-slate-500">
               No data available

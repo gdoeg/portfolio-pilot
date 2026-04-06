@@ -21,11 +21,11 @@ export default function StatsCard({ title, value, change, icon }: StatsCardProps
 
   return (
     <Card interactive glow className="h-full w-full">
-      <CardContent className="flex h-full flex-col justify-between p-3.5 md:p-5 2xl:p-6">
+      <CardContent className="flex h-full flex-col justify-between p-3.5 md:p-4 2xl:p-5">
         <div className="mb-3 flex items-start justify-between gap-3 md:mb-4 2xl:mb-5">
           <div>
             <p className="text-sm text-slate-400 md:text-sm 2xl:text-base">{title}</p>
-            <p className="mt-1.5 text-2xl font-semibold tracking-tight text-white md:text-2xl 2xl:text-3xl">{value}</p>
+            <p className="mt-1.5 text-xl font-semibold tracking-tight text-white md:text-2xl">{value}</p>
           </div>
           {icon && (
             <motion.div
