@@ -25,7 +25,7 @@ export default function Navbar({ isSidebarOpen, onMenuToggle }: NavbarProps) {
 
   return (
     <header className="relative z-20 h-16 px-4 pt-0 sm:h-auto sm:px-6 sm:pt-6">
-      <div className="mx-auto max-w-512">
+      <div className="mx-auto max-w-[512px]">
         <div className="glass-panel flex h-16 items-center justify-between rounded-[28px] px-4 py-2.5 sm:h-auto sm:min-h-14 sm:px-4 lg:px-5 xl:min-h-16 xl:px-6 xl:py-3 2xl:px-7">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3 xl:gap-4">
             <Button
