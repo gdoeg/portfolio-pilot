@@ -1,7 +1,7 @@
 "use client";
 
 // TODO: Replace placeholder with real pie/donut chart (e.g. Recharts PieChart)
-// TODO: Fetch allocation data from GET /api/portfolio/:id/allocation
+// TODO: Fetch allocation data from GET /api/portfolios/:id/allocation
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 
