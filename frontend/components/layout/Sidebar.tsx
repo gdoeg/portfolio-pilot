@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: ChartColumnBig },
-  { href: "/portfolio/overview", label: "Portfolio", icon: Wallet },
+  { href: "/dashboard", label: "Portfolio", icon: Wallet },
   { href: "/ai", label: "AI Assistant", icon: Bot },
   // TODO: Add more nav items (Markets, Alerts, Settings)
 ];
