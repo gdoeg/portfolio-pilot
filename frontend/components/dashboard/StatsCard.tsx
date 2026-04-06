@@ -15,8 +15,9 @@ interface StatsCardProps {
 }
 
 export default function StatsCard({ title, value, change, icon }: StatsCardProps) {
-  const isPositive = change !== undefined && change >= 0;
+  const isPositive = change !== undefined && change > 0;
   const isNegative = change !== undefined && change < 0;
+  const isNeutral = change !== undefined && change === 0;
 
   return (
     <Card interactive glow className="h-full w-full">
@@ -38,7 +39,10 @@ export default function StatsCard({ title, value, change, icon }: StatsCardProps
         {change !== undefined && (
           <div className="flex items-center gap-2">
             <Badge variant={isPositive ? "success" : isNegative ? "danger" : "default"}>
-              {isPositive ? "▲" : "▼"} {Math.abs(change).toFixed(2)}%
+              {isPositive && "▲ "}
+              {isNegative && "▼ "}
+              {isNeutral && "— "}
+              {Math.abs(change).toFixed(2)}%
             </Badge>
             <span className="text-xs uppercase tracking-[0.18em] text-slate-500 md:text-sm">vs last month</span>
           </div>
