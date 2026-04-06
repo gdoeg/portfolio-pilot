@@ -1,7 +1,7 @@
 "use client";
 
 // TODO: Replace placeholder with real chart library (e.g. Recharts or Chart.js)
-// TODO: Fetch real time-series data from GET /api/portfolio/:id/performance
+// TODO: Fetch real time-series data from GET /portfolios/:id/performance
 
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
