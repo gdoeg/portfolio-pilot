@@ -1,19 +1,9 @@
 import type { Metadata } from "next";
-import { Manrope, Space_Grotesk } from "next/font/google";
-
+import "./globals.css";
+import { Geist } from "next/font/google";
 import { cn } from "@/lib/utils";
 
-import "./globals.css";
-
-const manrope = Manrope({
-  subsets: ["latin"],
-  variable: "--font-sans",
-});
-
-const spaceGrotesk = Space_Grotesk({
-  subsets: ["latin"],
-  variable: "--font-heading",
-});
+const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 export const metadata: Metadata = {
   title: "PortfolioPilot – AI-Powered Investment Dashboard",
@@ -26,15 +16,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={cn(
-        "h-full antialiased dark",
-        manrope.variable,
-        spaceGrotesk.variable
-      )}
-    >
-      <body className="min-h-full font-sans text-slate-100">{children}</body>
+    <html lang="en" className={cn("h-full antialiased dark", "font-sans", geist.variable)}>
+      <body className="min-h-full bg-[#080d1a] text-slate-100 font-sans">{children}</body>
     </html>
   );
 }
