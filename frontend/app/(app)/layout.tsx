@@ -1,14 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import Navbar from "@/components/layout/Navbar";
 import Sidebar from "@/components/layout/Sidebar";
+import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/utils";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const { token, isLoading } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!isLoading && !token) {
+      router.replace("/login");
+    }
+  }, [token, isLoading, router]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -22,6 +32,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
     return () => window.removeEventListener("resize", handleResize);
   }, []);
+
+  if (isLoading || !token) {
+    return null;
+  }
 
   return (
     <div className="page-grid relative flex min-h-screen flex-col overflow-hidden">

@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import StatsCard from "@/components/dashboard/StatsCard";
 import PortfolioSummary from "@/components/dashboard/PortfolioSummary";
 import PortfolioChart from "@/components/charts/PortfolioChart";
@@ -5,16 +8,51 @@ import AllocationChart from "@/components/charts/AllocationChart";
 import { ChartColumn, DollarSign, Trophy, Wallet } from "lucide-react";
 
 import { FadeIn, FadeInStagger } from "@/components/ui/motion";
-
-// TODO: Replace with real data fetched via apiClient.dashboard.getStats()
-const PLACEHOLDER_STATS = [
-  { title: "Total Portfolio Value", value: "$79,340.00", change: 2.4, icon: <DollarSign className="size-5" /> },
-  { title: "Today's Gain/Loss", value: "+$1,820.00", change: 2.34, icon: <ChartColumn className="size-5" /> },
-  { title: "Total Return", value: "+$14,220.00", change: 21.8, icon: <Trophy className="size-5" /> },
-  { title: "Open Positions", value: "25", icon: <Wallet className="size-5" /> },
-];
+import { portfolios, Portfolio } from "@/lib/apiClient";
 
 export default function DashboardPage() {
+  const [portfolioList, setPortfolioList] = useState<Portfolio[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    portfolios.list()
+      .then(setPortfolioList)
+      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load portfolios"))
+      .finally(() => setIsLoading(false));
+  }, []);
+
+  const stats = [
+    {
+      title: "Total Portfolios",
+      value: isLoading ? "—" : String(portfolioList.length),
+      icon: <Wallet className="size-5" />,
+    },
+    {
+      title: "Total Portfolio Value",
+      value: "$—",
+      icon: <DollarSign className="size-5" />,
+    },
+    {
+      title: "Today's Gain/Loss",
+      value: "$—",
+      icon: <ChartColumn className="size-5" />,
+    },
+    {
+      title: "Total Return",
+      value: "$—",
+      icon: <Trophy className="size-5" />,
+    },
+  ];
+
+  const summaryPortfolios = portfolioList.map((p) => ({
+    id: p.id,
+    name: p.name,
+    value: "$—",
+    change: 0,
+    assetCount: 0,
+  }));
+
   return (
     <div className="space-y-5 sm:space-y-6 2xl:space-y-8">
       <FadeIn>
@@ -28,8 +66,14 @@ export default function DashboardPage() {
         </div>
       </FadeIn>
 
+      {error && (
+        <FadeIn>
+          <p className="text-sm text-red-400">{error}</p>
+        </FadeIn>
+      )}
+
       <FadeInStagger className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3 lg:gap-3 xl:grid-cols-4 2xl:grid-cols-4 2xl:gap-5">
-        {PLACEHOLDER_STATS.map((s) => (
+        {stats.map((s) => (
           <div key={s.title} className="h-full w-full">
             <StatsCard {...s} />
           </div>
@@ -46,7 +90,15 @@ export default function DashboardPage() {
       </div>
 
       {/* Portfolio list */}
-      <PortfolioSummary />
+      {isLoading ? (
+        <FadeIn>
+          <div className="rounded-[28px] border border-white/10 bg-white/4 px-6 py-10 text-center backdrop-blur-xl">
+            <p className="text-sm text-slate-400">Loading portfolios…</p>
+          </div>
+        </FadeIn>
+      ) : (
+        <PortfolioSummary portfolios={summaryPortfolios} />
+      )}
     </div>
   );
 }

@@ -1,12 +1,28 @@
 /**
  * API client for communicating with the PortfolioPilot backend.
  *
- * TODO: Add auth token injection (Bearer token from session / cookie)
  * TODO: Add request retry logic
  * TODO: Add request cancellation (AbortController)
  */
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api";
+
+// ---------------------------------------------------------------------------
+// Token helpers
+// ---------------------------------------------------------------------------
+
+export function getToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem("pp_token");
+}
+
+export function setToken(token: string): void {
+  localStorage.setItem("pp_token", token);
+}
+
+export function clearToken(): void {
+  localStorage.removeItem("pp_token");
+}
 
 // ---------------------------------------------------------------------------
 // Core fetch wrapper
@@ -27,11 +43,15 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     url = `${url}?${searchParams.toString()}`;
   }
 
+  const token = getToken();
+  const authHeader: Record<string, string> = token
+    ? { Authorization: `Bearer ${token}` }
+    : {};
+
   const response = await fetch(url, {
     headers: {
       "Content-Type": "application/json",
-      // TODO: Inject Authorization header from auth session
-      // Authorization: `Bearer ${getAccessToken()}`,
+      ...authHeader,
       ...init.headers,
     },
     ...init,
@@ -56,123 +76,129 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 // Auth
 // ---------------------------------------------------------------------------
 
-export interface LoginPayload {
-  email: string;
-  password: string;
-}
-
 export interface AuthResponse {
   access_token: string;
   token_type: string;
 }
 
+export interface RegisterPayload {
+  email: string;
+  password: string;
+}
+
 export const auth = {
-  /** POST /api/auth/login */
-  login: (payload: LoginPayload) =>
-    request<AuthResponse>("/auth/login", { method: "POST", body: JSON.stringify(payload) }),
+  /**
+   * POST /api/auth/login
+   * The backend uses OAuth2PasswordRequestForm, so we must send form-encoded data
+   * with fields `username` (email) and `password`.
+   */
+  login: (email: string, password: string) => {
+    const body = new URLSearchParams({ username: email, password });
+    return request<AuthResponse>("/auth/login", {
+      method: "POST",
+      body: body.toString(),
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    });
+  },
 
   /** POST /api/auth/register */
-  register: (payload: LoginPayload & { first_name: string; last_name: string }) =>
-    request<AuthResponse>("/auth/register", { method: "POST", body: JSON.stringify(payload) }),
-
-  /** POST /api/auth/logout */
-  logout: () => request<void>("/auth/logout", { method: "POST" }),
+  register: (payload: RegisterPayload) =>
+    request<{ id: string; email: string }>("/auth/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };
 
 // ---------------------------------------------------------------------------
 // Portfolios
 // ---------------------------------------------------------------------------
 
+/** Matches the backend PortfolioRead schema */
 export interface Portfolio {
   id: string;
   name: string;
-  description?: string;
-  total_value: number;
-  change_percent: number;
-  asset_count: number;
+  user_id: string;
   created_at: string;
+  updated_at: string;
 }
 
-export interface Holding {
-  id: string;
+export interface HoldingPerformance {
   symbol: string;
-  name: string;
-  quantity: number;
-  current_price: number;
-  total_value: number;
-  change_percent: number;
-  allocation_percent: number;
+  shares: number;
+  avg_cost: number;
+  total_invested: number;
+  current_price: number | null;
+  current_value: number | null;
+  unrealized_gain_loss: number | null;
+}
+
+export interface PortfolioPerformance {
+  holdings: HoldingPerformance[];
+  totals: {
+    total_invested: number;
+    total_current_value: number | null;
+    total_unrealized_gain_loss: number | null;
+  };
 }
 
 export const portfolios = {
   /** GET /api/portfolios */
-  list: () => request<Portfolio[]>("/portfolios"),
-
-  /** GET /api/portfolios/:id */
-  get: (id: string) => request<Portfolio>(`/portfolios/${id}`),
-
-  /** GET /api/portfolios/:id/holdings */
-  getHoldings: (id: string) => request<Holding[]>(`/portfolios/${id}/holdings`),
-
-  /** GET /api/portfolios/:id/performance */
-  getPerformance: (id: string, period?: string) =>
-    request<{ date: string; value: number }[]>(`/portfolios/${id}/performance`, {
-      params: period ? { period } : undefined,
-    }),
-
-  /** GET /api/portfolios/:id/allocation */
-  getAllocation: (id: string) =>
-    request<{ label: string; percentage: number }[]>(`/portfolios/${id}/allocation`),
+  list: () => request<Portfolio[]>("/portfolios/"),
 
   /** POST /api/portfolios */
-  create: (data: Partial<Portfolio>) =>
-    request<Portfolio>("/portfolios", { method: "POST", body: JSON.stringify(data) }),
+  create: (name: string) =>
+    request<Portfolio>("/portfolios/", { method: "POST", body: JSON.stringify({ name }) }),
 
-  /** PATCH /api/portfolios/:id */
-  update: (id: string, data: Partial<Portfolio>) =>
-    request<Portfolio>(`/portfolios/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
-
-  /** DELETE /api/portfolios/:id */
-  remove: (id: string) => request<void>(`/portfolios/${id}`, { method: "DELETE" }),
+  /** GET /api/portfolios/:id/performance */
+  getPerformance: (id: string) =>
+    request<PortfolioPerformance>(`/portfolios/${id}/performance`),
 };
 
 // ---------------------------------------------------------------------------
 // AI Assistant
 // ---------------------------------------------------------------------------
 
-export interface ChatMessage {
-  role: "user" | "assistant";
-  content: string;
+export interface AiInsightRequest {
+  total_value: number;
+  total_unrealized_gain_loss: number;
+  daily_change_percent?: number | null;
+  top_holdings: { symbol: string; weight: number }[];
+  allocation: Record<string, number>;
 }
 
-export interface ChatRequest {
-  messages: ChatMessage[];
-  portfolio_id?: string;
-}
-
-export interface ChatResponse {
-  message: ChatMessage;
-  // TODO: Include referenced holdings / data points
+export interface AiInsightResponse {
+  summary: string;
+  provider: string;
+  used_fallback: boolean;
 }
 
 export const ai = {
-  /** POST /api/ai/chat */
-  chat: (payload: ChatRequest) =>
-    request<ChatResponse>("/ai/chat", { method: "POST", body: JSON.stringify(payload) }),
+  /** POST /api/ai/insights */
+  getInsights: (payload: AiInsightRequest) =>
+    request<AiInsightResponse>("/ai/insights", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };
 
 // ---------------------------------------------------------------------------
-// Dashboard
+// Transactions
 // ---------------------------------------------------------------------------
 
-export interface DashboardStats {
-  total_value: string;
-  total_change_percent: number;
-  total_gain: string;
-  portfolio_count: number;
+export interface TransactionCreate {
+  portfolio_id: string;
+  symbol: string;
+  transaction_type: "buy" | "sell";
+  shares: number;
+  price_per_share: number;
+  transaction_date: string;
 }
 
-export const dashboard = {
-  /** GET /api/dashboard/stats */
-  getStats: () => request<DashboardStats>("/dashboard/stats"),
+export const transactions = {
+  /** POST /api/transactions */
+  create: (payload: TransactionCreate) =>
+    request<TransactionCreate>("/transactions/", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };

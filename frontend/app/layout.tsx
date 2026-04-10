@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Manrope, Space_Grotesk } from "next/font/google";
 
 import { cn } from "@/lib/utils";
+import Providers from "@/components/Providers";
 
 import "./globals.css";
 
@@ -34,7 +35,9 @@ export default function RootLayout({
         spaceGrotesk.variable
       )}
     >
-      <body className="min-h-full font-sans text-slate-100">{children}</body>
+      <body className="min-h-full font-sans text-slate-100">
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }
