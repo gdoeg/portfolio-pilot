@@ -63,7 +63,7 @@ export default function AIAssistantPage() {
       if (portfolioList.length > 0) {
         const perf = await portfolios.getPerformance(portfolioList[0].id);
         const totalValue = perf.totals.total_current_value ?? perf.totals.total_invested;
-        const holdings = perf.holdings.filter((h) => h.current_value != null);
+        const holdings = perf.holdings.filter((h) => h.current_value !== null);
         const topHoldings = holdings
           .map((h) => ({
             symbol: h.symbol,

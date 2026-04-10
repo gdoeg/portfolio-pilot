@@ -17,6 +17,8 @@ import { useAuth } from "@/context/AuthContext";
 
 export default function SignupPage() {
   const { register } = useAuth();
+  // firstName and lastName are collected for UX but the current backend
+  // UserCreate schema only accepts email + password.
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");

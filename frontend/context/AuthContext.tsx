@@ -38,8 +38,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setTokenState(stored);
       // Decode basic user info from JWT payload (no signature verification needed client-side)
       try {
-        const payload = JSON.parse(atob(stored.split(".")[1]));
-        if (payload?.sub) setUser({ email: payload.sub });
+        const parts = stored.split(".");
+        if (parts.length === 3) {
+          const payload = JSON.parse(atob(parts[1]));
+          if (payload?.sub) setUser({ email: payload.sub });
+        } else {
+          clearToken();
+        }
       } catch {
         // Invalid token format – clear it
         clearToken();
