@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bot, ChartColumnBig, LogOut, PanelLeftClose, PanelLeftOpen, Settings, Wallet, X } from "lucide-react";
+import { Bot, ChartColumnBig, LayoutDashboard, LogOut, PanelLeftClose, PanelLeftOpen, Settings, Wallet, X } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
@@ -66,7 +66,7 @@ export default function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse
         <div className={cn("rounded-[24px] border border-white/10 bg-[linear-gradient(135deg,rgba(124,58,237,0.18),rgba(56,189,248,0.08))] transition-all duration-300", isCollapsed ? "p-3 md:px-2.5 md:py-3" : "p-4 md:px-3 md:py-3 lg:p-4 xl:p-4 2xl:p-5")}>
           <div className={cn("flex items-start gap-3 md:justify-center lg:justify-start", isCollapsed && "lg:justify-center")}>
             <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-sky-100">
-              <Bot className="size-5" />
+              <LayoutDashboard className="size-5" />
             </div>
             <div className={cn("min-w-0 md:hidden", !isCollapsed && "lg:block", isCollapsed && "lg:hidden")}>
               <p className="text-xs uppercase tracking-[0.18em] text-slate-400 xl:text-[13px]">Command center</p>

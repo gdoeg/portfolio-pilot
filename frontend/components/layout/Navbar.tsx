@@ -25,9 +25,9 @@ export default function Navbar({ isSidebarOpen, onMenuToggle }: NavbarProps) {
 
   return (
     <header className="relative z-20 h-16 px-4 pt-0 sm:h-auto sm:px-6 sm:pt-6">
-      <div className="mx-auto max-w-[512px]">
+      <div className="mx-auto w-full">
         <div className="glass-panel flex h-16 items-center justify-between rounded-[28px] px-4 py-2.5 sm:h-auto sm:min-h-14 sm:px-4 lg:px-5 xl:min-h-16 xl:px-6 xl:py-3 2xl:px-7">
-          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3 xl:gap-4">
+          <div className="flex min-w-0 shrink-0 items-center gap-2.5 pr-3 sm:gap-3 xl:gap-4 xl:pr-4">
             <Button
               variant="secondary"
               size="icon-sm"
@@ -45,12 +45,12 @@ export default function Navbar({ isSidebarOpen, onMenuToggle }: NavbarProps) {
             </span>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 xl:gap-4">
-            <div className="hidden xl:block xl:w-96 2xl:w-md">
-              <div className="relative">
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-3 xl:gap-4">
+            <div className="hidden min-w-0 flex-1 xl:flex xl:max-w-96 2xl:max-w-md">
+              <div className="relative w-full">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-500 xl:left-4 xl:size-4" />
                 <Input
-                  className="h-10 pl-10 xl:h-12 xl:rounded-[22px] xl:pl-12 xl:text-sm"
+                  className="h-10 w-full pl-10 xl:h-12 xl:rounded-[22px] xl:pl-12 xl:text-sm"
                   placeholder="Search portfolios, holdings, AI insights"
                 />
               </div>
