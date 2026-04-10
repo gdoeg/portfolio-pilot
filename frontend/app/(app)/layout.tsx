@@ -41,7 +41,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             isCollapsed ? "md:pl-4 xl:pl-6 2xl:pl-8" : "md:pl-4 lg:pl-6 xl:pl-8 2xl:pl-10",
           )}
         >
-          <div className="mx-auto w-full max-w-[350px] py-5 sm:py-6 lg:py-8 xl:max-w-[420px] xl:py-10 2xl:max-w-[480px] 2xl:py-12">{children}</div>
+          <div className="w-full py-5 sm:py-6 lg:py-8 xl:py-10 2xl:py-12">{children}</div>
         </main>
       </div>
     </div>
