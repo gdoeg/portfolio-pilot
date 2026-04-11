@@ -319,7 +319,7 @@ def _build_copilot_fallback(question: str, data: PortfolioInsightInput) -> str:
             symbols = " and ".join(concentrated)
             return (
                 f"Your portfolio is currently valued at ${data.total_value:,.2f} with {performance} of {perf_str}. "
-                f"{symbols} already {'account' if len(concentrated) == 1 else 'account'} for over 30% of the portfolio, "
+                f"{symbols} already {'accounts' if len(concentrated) == 1 else 'account'} for over 30% of the portfolio, "
                 "which represents elevated concentration risk. Consider this before adding more to any single position."
             )
         return (
@@ -336,7 +336,12 @@ def _build_copilot_fallback(question: str, data: PortfolioInsightInput) -> str:
                 f"Total portfolio value is ${data.total_value:,.2f} with unrealized {performance} of {perf_str}."
             )
         num_sectors = len(data.allocation)
-        risk_level = "broadly diversified" if num_sectors >= 5 else "moderately diversified" if num_sectors >= 2 else "concentrated"
+        if num_sectors >= 5:
+            risk_level = "broadly diversified"
+        elif num_sectors >= 2:
+            risk_level = "moderately diversified"
+        else:
+            risk_level = "concentrated"
         return (
             f"Your portfolio appears {risk_level} with no single position above 30%. "
             f"Total value is ${data.total_value:,.2f} with unrealized {performance} of {perf_str}."
@@ -355,7 +360,12 @@ def _build_copilot_fallback(question: str, data: PortfolioInsightInput) -> str:
         )
     # general
     num_sectors = len(data.allocation)
-    diversification = "broadly diversified" if num_sectors >= 5 else "moderately diversified" if num_sectors >= 2 else "concentrated"
+    if num_sectors >= 5:
+        diversification = "broadly diversified"
+    elif num_sectors >= 2:
+        diversification = "moderately diversified"
+    else:
+        diversification = "concentrated"
     return (
         f"Your portfolio is currently valued at ${data.total_value:,.2f}, "
         f"reflecting {performance} of {perf_str}. "
