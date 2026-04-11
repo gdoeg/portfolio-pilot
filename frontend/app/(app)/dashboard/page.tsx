@@ -61,10 +61,10 @@ export default function DashboardPage() {
   const allHoldings: HoldingPerformance[] = performances.flatMap((p) => p.holdings);
   const totalInvested = performances.reduce((sum, p) => sum + p.totals.total_invested, 0);
   const totalCurrentValue = performances.every((p) => p.totals.total_current_value !== null)
-    ? performances.reduce((sum, p) => sum + (p.totals.total_current_value ?? 0), 0)
+    ? performances.reduce((sum, p) => sum + p.totals.total_current_value!, 0)
     : null;
   const totalPnl = performances.every((p) => p.totals.total_unrealized_gain_loss !== null)
-    ? performances.reduce((sum, p) => sum + (p.totals.total_unrealized_gain_loss ?? 0), 0)
+    ? performances.reduce((sum, p) => sum + p.totals.total_unrealized_gain_loss!, 0)
     : null;
 
   const stats = [

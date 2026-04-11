@@ -48,7 +48,7 @@ export default function PortfolioHoldings({ holdings }: PortfolioHoldingsProps) 
                     <td className="py-3.5 pl-4 pr-3">
                       <div className="flex items-center gap-3">
                         <div className="flex h-9 w-9 items-center justify-center rounded-2xl border border-white/10 bg-[linear-gradient(135deg,rgba(124,58,237,0.2),rgba(56,189,248,0.14))] text-xs font-semibold text-white">
-                          {h.symbol.slice(0, 2)}
+                        {h.symbol.padEnd(2, h.symbol[0] ?? " ").slice(0, 2)}
                         </div>
                         <p className="text-sm font-medium text-white">{h.symbol}</p>
                       </div>
