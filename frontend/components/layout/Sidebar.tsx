@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bot, ChartColumnBig, LayoutDashboard, LogOut, PanelLeftClose, PanelLeftOpen, Settings, Wallet, X } from "lucide-react";
+import { Bot, ChartColumnBig, LayoutDashboard, LogOut, PanelLeftClose, PanelLeftOpen, Settings, TrendingUp, Wallet, X } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
@@ -10,8 +10,9 @@ import { cn } from "@/lib/utils";
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: ChartColumnBig },
   { href: "/portfolio", label: "Portfolio", icon: Wallet },
+  { href: "/market", label: "Market", icon: TrendingUp },
   { href: "/ai", label: "AI Assistant", icon: Bot },
-  // TODO: Add more nav items (Markets, Alerts, Settings)
+  // TODO: Add more nav items (Alerts, Settings)
 ];
 
 type SidebarProps = {

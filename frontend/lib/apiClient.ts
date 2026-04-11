@@ -202,3 +202,18 @@ export const transactions = {
       body: JSON.stringify(payload),
     }),
 };
+
+// ---------------------------------------------------------------------------
+// Stocks / Market
+// ---------------------------------------------------------------------------
+
+export interface StockQuote {
+  symbol: string;
+  price: number;
+  change: number | null;
+}
+
+export const stocks = {
+  /** GET /api/stocks/{symbol} */
+  getQuote: (symbol: string) => request<StockQuote>(`/stocks/${symbol.toUpperCase()}`),
+};

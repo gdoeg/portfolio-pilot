@@ -23,7 +23,7 @@ ALPHA_VANTAGE_BASE_URL = "https://www.alphavantage.co/query"
 # Process-wide in-memory price cache.  Prices are stored for the lifetime of
 # the process with no TTL or eviction.  For production use, replace with a
 # shared, expiring cache (e.g. Redis) — see TODO above.
-_price_cache: dict[str, float] = {}
+_price_cache: dict[str, dict] = {}
 _cache_lock = threading.Lock()
 
 # Per-symbol locks prevent multiple concurrent threads from issuing duplicate
@@ -50,6 +50,19 @@ def get_stock_price(symbol: str) -> Optional[float]:
     Prices are cached process-wide.  A per-symbol lock ensures that at most
     one thread fetches a given symbol at a time, preventing duplicate API calls
     when multiple threads request the same uncached symbol concurrently.
+    """
+    quote = get_stock_quote(symbol)
+    return quote.get("price") if quote else None
+
+
+def get_stock_quote(symbol: str) -> Optional[dict]:
+    """Fetch the current quote for *symbol* from Alpha Vantage GLOBAL_QUOTE.
+
+    Returns a dict with keys ``price`` (float) and ``change`` (float), or None
+    if the quote cannot be retrieved.
+
+    Quotes are cached process-wide.  A per-symbol lock ensures that at most
+    one thread fetches a given symbol at a time.
     """
     symbol = symbol.upper()
 
@@ -94,10 +107,17 @@ def get_stock_price(symbol: str) -> Optional[float]:
                 return None
 
             price = float(price_str)
+            change_str = global_quote.get("09. change", "0")
+            try:
+                change = float(change_str)
+            except (ValueError, TypeError):
+                change = 0.0
+
+            quote = {"price": price, "change": change}
             with _cache_lock:
-                _price_cache[symbol] = price
-            logger.debug("Fetched price for %s: %.4f", symbol, price)
-            return price
+                _price_cache[symbol] = quote
+            logger.debug("Fetched quote for %s: price=%.4f change=%.4f", symbol, price, change)
+            return quote
 
         except requests.exceptions.RequestException as exc:
             logger.error("HTTP error fetching price for %s: %s", symbol, exc)
