@@ -9,9 +9,7 @@ import Badge from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { FadeIn } from "@/components/ui/motion";
-
-// TODO: Replace with real API call via apiClient.ai.chat()
-// TODO: Add streaming support (SSE / ReadableStream)
+import { ai, portfolios } from "@/lib/apiClient";
 
 interface Message {
   id: string;
@@ -51,17 +49,62 @@ export default function AIAssistantPage() {
     setMessages((prev) => [...prev, userMsg]);
     setIsLoading(true);
 
-    // TODO: Replace with real API call
-    await new Promise((r) => setTimeout(r, 1200));
-    const assistantMsg: Message = {
-      id: crypto.randomUUID(),
-      role: "assistant",
-      content:
-        "This is a placeholder response. Connect this to POST /api/ai/chat to get real AI-powered answers about your portfolio.",
-      timestamp: new Date().toLocaleTimeString(),
-    };
-    setMessages((prev) => [...prev, assistantMsg]);
-    setIsLoading(false);
+    try {
+      // Fetch portfolio list, then get performance for the first portfolio
+      const portfolioList = await portfolios.list();
+      let insightPayload = {
+        total_value: 0,
+        total_unrealized_gain_loss: 0,
+        daily_change_percent: null as number | null,
+        top_holdings: [] as { symbol: string; weight: number }[],
+        allocation: {} as Record<string, number>,
+      };
+
+      if (portfolioList.length > 0) {
+        const perf = await portfolios.getPerformance(portfolioList[0].id);
+        const totalValue = perf.totals.total_current_value ?? perf.totals.total_invested;
+        const holdings = perf.holdings.filter((h) => h.current_value !== null);
+        const topHoldings = holdings
+          .map((h) => ({
+            symbol: h.symbol,
+            weight: totalValue > 0 ? (h.current_value ?? 0) / totalValue : 0,
+          }))
+          .slice(0, 5);
+        const allocation = Object.fromEntries(
+          holdings.map((h) => [h.symbol, totalValue > 0 ? (h.current_value ?? 0) / totalValue : 0])
+        );
+
+        insightPayload = {
+          total_value: totalValue,
+          total_unrealized_gain_loss: perf.totals.total_unrealized_gain_loss ?? 0,
+          daily_change_percent: null,
+          top_holdings: topHoldings,
+          allocation,
+        };
+      }
+
+      const response = await ai.getInsights(insightPayload);
+      const assistantMsg: Message = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        content: response.summary,
+        timestamp: new Date().toLocaleTimeString(),
+      };
+      setMessages((prev) => [...prev, assistantMsg]);
+    } catch (err) {
+      const errorMsg: Message = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        content:
+          err instanceof Error
+            ? `Error: ${err.message}`
+            : "Unable to fetch AI insights. Please try again.",
+        timestamp: new Date().toLocaleTimeString(),
+      };
+      setMessages((prev) => [...prev, errorMsg]);
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (

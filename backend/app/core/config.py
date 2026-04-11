@@ -3,13 +3,14 @@ Configuration loader for environment variables using pydantic.
 Loads variables from the .env file in the backend directory.
 """
 from functools import lru_cache
-from pathlib import Path
 
 from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     database_url: str
-    secret_key: str = "dev-secret"
+    secret_key: str
+    algorithm: str
+    access_token_expire_minutes: int
     # Alpha Vantage API key – set ALPHA_VANTAGE_API_KEY in your environment or .env file.
     # Obtain a free key at https://www.alphavantage.co/support/#api-key
     alpha_vantage_api_key: str = ""
@@ -20,7 +21,7 @@ class Settings(BaseSettings):
     groq_model: str = "llama-3.3-70b-versatile"
 
     class Config:
-        env_file = str(Path(__file__).resolve().parents[2] / ".env")
+        env_file = ".env"
 
 @lru_cache()
 def get_settings():

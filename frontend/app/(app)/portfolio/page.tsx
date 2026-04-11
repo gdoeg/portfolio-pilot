@@ -1,36 +1,24 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import PortfolioSummary from "@/components/dashboard/PortfolioSummary";
 import PortfolioCard from "@/components/portfolio/PortfolioCard";
 import { FadeIn, FadeInStagger } from "@/components/ui/motion";
-
-const PLACEHOLDER_PORTFOLIOS = [
-  {
-    id: "1",
-    name: "Growth Portfolio",
-    totalValue: "$48,320.00",
-    change: 3.2,
-    assetCount: 12,
-    description: "Large-cap growth and semiconductor exposure.",
-  },
-  {
-    id: "2",
-    name: "Dividend Income",
-    totalValue: "$21,150.00",
-    change: -0.8,
-    assetCount: 8,
-    description: "Cash-flow focused positions across defensive sectors.",
-  },
-  {
-    id: "3",
-    name: "Crypto Basket",
-    totalValue: "$9,870.00",
-    change: 6.1,
-    assetCount: 5,
-    description: "High-volatility digital assets with concentrated upside.",
-  },
-];
+import { portfolios, Portfolio } from "@/lib/apiClient";
 
 export default function PortfolioPage() {
-  const hasPortfolios = PLACEHOLDER_PORTFOLIOS.length > 0;
+  const [portfolioList, setPortfolioList] = useState<Portfolio[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    portfolios.list()
+      .then(setPortfolioList)
+      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load portfolios"))
+      .finally(() => setIsLoading(false));
+  }, []);
+
+  const hasPortfolios = portfolioList.length > 0;
 
   return (
     <div className="space-y-5 sm:space-y-6 2xl:space-y-8">
@@ -45,23 +33,41 @@ export default function PortfolioPage() {
         </div>
       </FadeIn>
 
-      {hasPortfolios ? (
+      {error && (
+        <FadeIn>
+          <p className="text-sm text-red-400">{error}</p>
+        </FadeIn>
+      )}
+
+      {isLoading ? (
+        <FadeIn>
+          <div className="rounded-[28px] border border-white/10 bg-white/4 px-6 py-10 text-center backdrop-blur-xl">
+            <p className="text-sm text-slate-400">Loading portfolios…</p>
+          </div>
+        </FadeIn>
+      ) : hasPortfolios ? (
         <>
           <FadeInStagger className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:gap-5">
-            {PLACEHOLDER_PORTFOLIOS.map((portfolio) => (
+            {portfolioList.map((portfolio) => (
               <div key={portfolio.id} className="h-full w-full">
-                <PortfolioCard {...portfolio} />
+                <PortfolioCard
+                  id={portfolio.id}
+                  name={portfolio.name}
+                  totalValue="$—"
+                  change={0}
+                  assetCount={0}
+                />
               </div>
             ))}
           </FadeInStagger>
 
           <PortfolioSummary
-            portfolios={PLACEHOLDER_PORTFOLIOS.map(({ id, name, totalValue, change, assetCount }) => ({
+            portfolios={portfolioList.map(({ id, name }) => ({
               id,
               name,
-              value: totalValue,
-              change,
-              assetCount,
+              value: "$—",
+              change: 0,
+              assetCount: 0,
             }))}
           />
         </>
