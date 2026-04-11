@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { transactions, TransactionCreate, Portfolio } from "@/lib/apiClient";
+import { stocks, transactions, TransactionCreate, Portfolio, StockSearchResult } from "@/lib/apiClient";
+import StockAutocompleteField from "@/components/market/StockAutocompleteField";
+import { useStockSymbolSearch } from "@/components/market/useStockSymbolSearch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -23,14 +25,53 @@ interface TransactionFormProps {
 export default function TransactionForm({ portfolios, onSuccess }: TransactionFormProps) {
   const [portfolioId, setPortfolioId] = useState("");
   const [symbol, setSymbol] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
+  const [selectedPrice, setSelectedPrice] = useState<number | null>(null);
   const [shares, setShares] = useState("");
   const [price, setPrice] = useState("");
   const [txType, setTxType] = useState<"buy" | "sell">("buy");
   const [isLoading, setIsLoading] = useState(false);
+  const [isFetchingQuote, setIsFetchingQuote] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
+  const { searchResults, isSearching, searchError } = useStockSymbolSearch(searchQuery, selectedSymbol);
+
   const effectivePortfolioId = portfolioId || (portfolios[0]?.id ?? "");
+
+  function handleSymbolChange(value: string) {
+    setSearchQuery(value);
+    setSymbol(value);
+    setQuoteError(null);
+
+    if (selectedSymbol && value.trim().toUpperCase() !== selectedSymbol) {
+      setSelectedSymbol(null);
+      setSelectedPrice(null);
+      setPrice("");
+    }
+  }
+
+  async function handleSelectResult(result: StockSearchResult) {
+    setSelectedSymbol(result.symbol);
+    setSearchQuery(result.symbol);
+    setSymbol(result.symbol);
+    setQuoteError(null);
+    setIsFetchingQuote(true);
+
+    try {
+      const quote = await stocks.getQuote(result.symbol);
+      setSelectedPrice(quote.price);
+      setPrice(String(quote.price));
+    } catch (err) {
+      setSelectedPrice(null);
+      setPrice("");
+      setQuoteError(err instanceof Error ? err.message : `Could not retrieve a quote for ${result.symbol}.`);
+    } finally {
+      setIsFetchingQuote(false);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -56,9 +97,13 @@ export default function TransactionForm({ portfolios, onSuccess }: TransactionFo
       await transactions.create(payload);
       setSuccess(true);
       setSymbol("");
+      setSearchQuery("");
+      setSelectedSymbol(null);
+      setSelectedPrice(null);
       setShares("");
       setPrice("");
       setTxType("buy");
+      setQuoteError(null);
       onSuccess();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Transaction failed");
@@ -68,11 +113,11 @@ export default function TransactionForm({ portfolios, onSuccess }: TransactionFo
   }
 
   return (
-    <Card glow className="h-full w-full">
+    <Card glow className="h-full w-full overflow-visible">
       <CardHeader className="px-4 pt-4 md:px-6 md:pt-6 2xl:px-8 2xl:pt-8">
         <CardTitle className="text-lg md:text-xl 2xl:text-2xl">New Transaction</CardTitle>
       </CardHeader>
-      <CardContent className="px-4 pb-4 md:px-6 md:pb-6 2xl:px-8 2xl:pb-8">
+      <CardContent className="overflow-visible px-4 pb-4 md:px-6 md:pb-6 2xl:px-8 2xl:pb-8">
         <form onSubmit={handleSubmit} className="space-y-3">
           {portfolios.length > 1 && (
             <select
@@ -89,7 +134,7 @@ export default function TransactionForm({ portfolios, onSuccess }: TransactionFo
             </select>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid min-w-0 grid-cols-[120px_minmax(0,1fr)] gap-3">
             <select
               value={txType}
               onChange={(e) => setTxType(e.target.value as "buy" | "sell")}
@@ -100,13 +145,19 @@ export default function TransactionForm({ portfolios, onSuccess }: TransactionFo
               <option value="sell" className="bg-slate-900">SELL</option>
             </select>
 
-            <Input
-              type="text"
+            <StockAutocompleteField
+              searchQuery={searchQuery}
+              searchResults={searchResults}
+              selectedSymbol={selectedSymbol}
+              isSearching={isSearching}
+              searchError={searchError}
               placeholder="Symbol (e.g. AAPL)"
-              value={symbol}
-              onChange={(e) => setSymbol(e.target.value)}
-              required
+              ariaLabel="Stock symbol"
               disabled={isLoading}
+              required
+              inputClassName="w-full"
+              onSearchQueryChange={handleSymbolChange}
+              onSelectResult={handleSelectResult}
             />
           </div>
 
@@ -132,6 +183,16 @@ export default function TransactionForm({ portfolios, onSuccess }: TransactionFo
               disabled={isLoading}
             />
           </div>
+
+          {(quoteError || isFetchingQuote || selectedPrice !== null) && (
+            <p className="text-xs text-slate-400">
+              {isFetchingQuote
+                ? "Fetching latest quote…"
+                : quoteError
+                  ? quoteError
+                  : `Latest quote loaded at $${selectedPrice?.toFixed(2)} per share.`}
+            </p>
+          )}
 
           {error && (
             <p className="text-xs text-red-400">{error}</p>

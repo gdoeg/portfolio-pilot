@@ -1,8 +1,8 @@
-from pydantic import BaseModel, UUID4
+from pydantic import BaseModel, UUID4, Field
 from .base import TimestampSchema
 
 class WatchlistItemBase(BaseModel):
-    symbol: str
+    symbol: str = Field(min_length=1)
 
 class WatchlistItemCreate(WatchlistItemBase):
     pass
