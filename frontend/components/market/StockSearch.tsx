@@ -72,9 +72,9 @@ export default function StockSearch({ onAddToWatchlist }: StockSearchProps) {
 
         {isLoading && (
           <div className="flex items-center gap-2 text-sm text-slate-400">
-            <span className="animate-pulse">●</span>
-            <span className="animate-pulse delay-75">●</span>
-            <span className="animate-pulse delay-150">●</span>
+            <span aria-hidden="true" className="animate-pulse">●</span>
+            <span aria-hidden="true" className="animate-pulse delay-75">●</span>
+            <span aria-hidden="true" className="animate-pulse delay-150">●</span>
             <span className="ml-1">Fetching data…</span>
           </div>
         )}

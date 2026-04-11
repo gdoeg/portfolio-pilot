@@ -107,16 +107,16 @@ def get_stock_quote(symbol: str) -> Optional[dict]:
                 return None
 
             price = float(price_str)
-            change_str = global_quote.get("09. change", "0")
+            change_str = global_quote.get("09. change")
             try:
-                change = float(change_str)
+                change = float(change_str) if change_str is not None else None
             except (ValueError, TypeError):
-                change = 0.0
+                change = None
 
             quote = {"price": price, "change": change}
             with _cache_lock:
                 _price_cache[symbol] = quote
-            logger.debug("Fetched quote for %s: price=%.4f change=%.4f", symbol, price, change)
+            logger.debug("Fetched quote for %s: price=%.4f change=%s", symbol, price, change)
             return quote
 
         except requests.exceptions.RequestException as exc:

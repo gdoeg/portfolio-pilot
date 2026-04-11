@@ -64,10 +64,10 @@ export default function WatchlistSidebar({ watchlist, onRemove }: WatchlistSideb
             No stocks added yet. Search for a symbol and click &ldquo;Add to Watchlist&rdquo;.
           </p>
         ) : loading ? (
-          <div className="flex items-center gap-2 text-sm text-slate-400">
-            <span className="animate-pulse">●</span>
-            <span className="animate-pulse delay-75">●</span>
-            <span className="animate-pulse delay-150">●</span>
+          <div role="status" aria-label="Loading watchlist data" className="flex items-center gap-2 text-sm text-slate-400">
+            <span aria-hidden="true" className="animate-pulse">●</span>
+            <span aria-hidden="true" className="animate-pulse delay-75">●</span>
+            <span aria-hidden="true" className="animate-pulse delay-150">●</span>
           </div>
         ) : (
           <FadeIn>
