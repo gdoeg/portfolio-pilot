@@ -1,26 +1,71 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import StatsCard from "@/components/dashboard/StatsCard";
 import PortfolioSummary from "@/components/dashboard/PortfolioSummary";
+import PortfolioHoldings from "@/components/dashboard/PortfolioHoldings";
 import PortfolioChart from "@/components/charts/PortfolioChart";
 import AllocationChart from "@/components/charts/AllocationChart";
+import TransactionForm from "@/components/transactions/TransactionForm";
 import { ChartColumn, DollarSign, Trophy, Wallet } from "lucide-react";
 
 import { FadeIn, FadeInStagger } from "@/components/ui/motion";
-import { portfolios, Portfolio } from "@/lib/apiClient";
+import { portfolios, Portfolio, PortfolioPerformance, HoldingPerformance } from "@/lib/apiClient";
+
+function fmtUsd(value: number | null): string {
+  if (value === null) return "$—";
+  return value.toLocaleString("en-US", { style: "currency", currency: "USD" });
+}
 
 export default function DashboardPage() {
   const [portfolioList, setPortfolioList] = useState<Portfolio[]>([]);
+  const [performances, setPerformances] = useState<PortfolioPerformance[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const fetchData = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const list = await portfolios.list();
+      setPortfolioList(list);
+
+      if (list.length > 0) {
+        const perfResults = await Promise.allSettled(
+          list.map((p) => portfolios.getPerformance(p.id))
+        );
+        const resolved = perfResults
+          .filter((r): r is PromiseFulfilledResult<PortfolioPerformance> => r.status === "fulfilled")
+          .map((r) => r.value);
+        setPerformances(resolved);
+      } else {
+        setPerformances([]);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load portfolios");
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    portfolios.list()
-      .then(setPortfolioList)
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load portfolios"))
-      .finally(() => setIsLoading(false));
+    fetchData();
+  }, [fetchData, refreshKey]);
+
+  const handleTransactionSuccess = useCallback(() => {
+    setRefreshKey((k) => k + 1);
   }, []);
+
+  // Aggregate performance across all portfolios
+  const allHoldings: HoldingPerformance[] = performances.flatMap((p) => p.holdings);
+  const totalInvested = performances.reduce((sum, p) => sum + p.totals.total_invested, 0);
+  const totalCurrentValue = performances.every((p) => p.totals.total_current_value !== null)
+    ? performances.reduce((sum, p) => sum + p.totals.total_current_value!, 0)
+    : null;
+  const totalPnl = performances.every((p) => p.totals.total_unrealized_gain_loss !== null)
+    ? performances.reduce((sum, p) => sum + p.totals.total_unrealized_gain_loss!, 0)
+    : null;
 
   const stats = [
     {
@@ -30,17 +75,17 @@ export default function DashboardPage() {
     },
     {
       title: "Total Portfolio Value",
-      value: "$—",
+      value: isLoading ? "—" : fmtUsd(totalCurrentValue ?? (totalInvested || null)),
       icon: <DollarSign className="size-5" />,
     },
     {
-      title: "Today's Gain/Loss",
-      value: "$—",
+      title: "Total Invested",
+      value: isLoading ? "—" : fmtUsd(totalInvested || null),
       icon: <ChartColumn className="size-5" />,
     },
     {
-      title: "Total Return",
-      value: "$—",
+      title: "Unrealized P&L",
+      value: isLoading ? "—" : fmtUsd(totalPnl),
       icon: <Trophy className="size-5" />,
     },
   ];
@@ -80,6 +125,22 @@ export default function DashboardPage() {
         ))}
       </FadeInStagger>
 
+      {/* Transaction form + portfolio summary side by side */}
+      <div className="grid gap-3 sm:gap-3 lg:grid-cols-3 lg:gap-3 2xl:gap-5">
+        <div className="h-full w-full lg:col-span-1">
+          <TransactionForm portfolios={portfolioList} onSuccess={handleTransactionSuccess} />
+        </div>
+        <div className="h-full w-full lg:col-span-2">
+          {isLoading ? (
+            <div className="flex h-full items-center justify-center rounded-[28px] border border-white/10 bg-white/4 px-6 py-10 text-center backdrop-blur-xl">
+              <p className="text-sm text-slate-400">Loading portfolios…</p>
+            </div>
+          ) : (
+            <PortfolioSummary portfolios={summaryPortfolios} />
+          )}
+        </div>
+      </div>
+
       <div className="grid gap-3 sm:gap-3 lg:grid-cols-3 lg:gap-3 2xl:gap-5">
         <div className="h-full w-full lg:col-span-2">
           <PortfolioChart />
@@ -89,15 +150,15 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Portfolio list */}
+      {/* Holdings table */}
       {isLoading ? (
         <FadeIn>
           <div className="rounded-[28px] border border-white/10 bg-white/4 px-6 py-10 text-center backdrop-blur-xl">
-            <p className="text-sm text-slate-400">Loading portfolios…</p>
+            <p className="text-sm text-slate-400">Loading holdings…</p>
           </div>
         </FadeIn>
       ) : (
-        <PortfolioSummary portfolios={summaryPortfolios} />
+        <PortfolioHoldings holdings={allHoldings} />
       )}
     </div>
   );
