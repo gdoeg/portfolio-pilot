@@ -209,8 +209,200 @@ def _build_fallback_summary(data: PortfolioInsightInput) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Question-type detection
+# ---------------------------------------------------------------------------
+
+_BUY_KEYWORDS = {"buy", "purchase", "invest", "add", "pick", "recommend", "should i get"}
+_RISK_KEYWORDS = {"risk", "risky", "volatile", "volatility", "safe", "exposure", "danger"}
+_REBALANCE_KEYWORDS = {"rebalance", "diversif", "balanced", "allocation", "spread", "overweight", "underweight"}
+
+
+def _detect_question_type(question: str) -> str:
+    """Return a category string for *question*: ``'buy'``, ``'risk'``, ``'rebalance'``, or ``'general'``."""
+    q = question.lower()
+    if any(k in q for k in _BUY_KEYWORDS):
+        return "buy"
+    if any(k in q for k in _RISK_KEYWORDS):
+        return "risk"
+    if any(k in q for k in _REBALANCE_KEYWORDS):
+        return "rebalance"
+    return "general"
+
+
+# ---------------------------------------------------------------------------
+# Copilot prompt construction
+# ---------------------------------------------------------------------------
+
+def _build_copilot_prompt(question: str, data: PortfolioInsightInput) -> str:
+    """Build a question-aware LLM prompt that includes portfolio context."""
+    question_type = _detect_question_type(question)
+
+    gl_sign = "+" if data.total_unrealized_gain_loss >= 0 else ""
+    daily_line = (
+        f"  - Daily change: {data.daily_change_percent:+.2f}%\n"
+        if data.daily_change_percent is not None
+        else ""
+    )
+
+    holdings_lines = "".join(
+        f"  - {h['symbol']}: {h['weight'] * 100:.1f}% of portfolio\n"
+        for h in data.top_holdings
+        if h.get("symbol") and h.get("weight") is not None
+    ) or "  (none provided)\n"
+
+    allocation_lines = "".join(
+        f"  - {label}: {weight * 100:.1f}%\n"
+        for label, weight in data.allocation.items()
+    ) or "  (none provided)\n"
+
+    if question_type == "buy":
+        guidance = (
+            "Focus your answer on whether adding to any current holding or buying a new "
+            "asset makes sense given the current portfolio composition. Consider concentration "
+            "risk and diversification. Be direct and actionable."
+        )
+    elif question_type == "risk":
+        guidance = (
+            "Focus your answer on the risk profile of this portfolio. Highlight concentrated "
+            "positions (>30%), sector exposure, and overall volatility indicators implied by "
+            "the data. Be concise and direct."
+        )
+    elif question_type == "rebalance":
+        guidance = (
+            "Focus your answer on whether the portfolio appears balanced. Call out any "
+            "over-concentrated positions or sectors and suggest what a more balanced "
+            "allocation might look like based on the data provided."
+        )
+    else:
+        guidance = (
+            "Provide a concise, actionable answer to the user's question using only the "
+            "portfolio data provided below. Highlight relevant performance, risk, or "
+            "diversification details as appropriate."
+        )
+
+    prompt = (
+        "You are a knowledgeable investing copilot. "
+        f"{guidance} "
+        "Keep your response under 5 sentences and avoid generic disclaimers. "
+        "Use ONLY the data provided — do not invent figures.\n\n"
+        f"User question: {question}\n\n"
+        "Portfolio data:\n"
+        f"  - Total value: ${data.total_value:,.2f}\n"
+        f"  - Unrealized gain/loss: {gl_sign}${data.total_unrealized_gain_loss:,.2f}\n"
+        f"{daily_line}"
+        "Top holdings:\n"
+        f"{holdings_lines}"
+        "Allocation:\n"
+        f"{allocation_lines}"
+        "\nAnswer:"
+    )
+    return prompt
+
+
+# ---------------------------------------------------------------------------
+# Copilot fallback (deterministic)
+# ---------------------------------------------------------------------------
+
+def _build_copilot_fallback(question: str, data: PortfolioInsightInput) -> str:
+    """Return a rule-based answer when the AI provider is unavailable."""
+    question_type = _detect_question_type(question)
+    gl = data.total_unrealized_gain_loss
+    performance = "a gain" if gl >= 0 else "a loss"
+    perf_str = f"${abs(gl):,.2f}"
+
+    concentrated = [
+        h["symbol"] for h in data.top_holdings if h.get("weight", 0) > 0.30 and h.get("symbol")
+    ]
+
+    if question_type == "buy":
+        if concentrated:
+            symbols = " and ".join(concentrated)
+            return (
+                f"Your portfolio is currently valued at ${data.total_value:,.2f} with {performance} of {perf_str}. "
+                f"{symbols} already {'account' if len(concentrated) == 1 else 'account'} for over 30% of the portfolio, "
+                "which represents elevated concentration risk. Consider this before adding more to any single position."
+            )
+        return (
+            f"Your portfolio is currently valued at ${data.total_value:,.2f} with {performance} of {perf_str}. "
+            "No single position exceeds 30%, so concentration risk appears manageable. "
+            "Review your target allocation before making any new purchases."
+        )
+    if question_type == "risk":
+        if concentrated:
+            symbols = " and ".join(concentrated)
+            return (
+                f"Your portfolio shows elevated concentration risk: {symbols} "
+                f"{'exceeds' if len(concentrated) == 1 else 'each exceed'} 30% of the total value. "
+                f"Total portfolio value is ${data.total_value:,.2f} with unrealized {performance} of {perf_str}."
+            )
+        num_sectors = len(data.allocation)
+        risk_level = "broadly diversified" if num_sectors >= 5 else "moderately diversified" if num_sectors >= 2 else "concentrated"
+        return (
+            f"Your portfolio appears {risk_level} with no single position above 30%. "
+            f"Total value is ${data.total_value:,.2f} with unrealized {performance} of {perf_str}."
+        )
+    if question_type == "rebalance":
+        if concentrated:
+            symbols = " and ".join(concentrated)
+            return (
+                f"{symbols} {'exceeds' if len(concentrated) == 1 else 'each exceed'} 30% of your portfolio, "
+                "suggesting rebalancing may be worth considering to reduce concentration risk. "
+                f"Total value: ${data.total_value:,.2f}."
+            )
+        return (
+            f"No position exceeds 30% of your ${data.total_value:,.2f} portfolio. "
+            "Allocation appears reasonably balanced based on the available data."
+        )
+    # general
+    num_sectors = len(data.allocation)
+    diversification = "broadly diversified" if num_sectors >= 5 else "moderately diversified" if num_sectors >= 2 else "concentrated"
+    return (
+        f"Your portfolio is currently valued at ${data.total_value:,.2f}, "
+        f"reflecting {performance} of {perf_str}. "
+        f"It appears {diversification} across {num_sectors} sector(s)."
+    )
+
+
+# ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
+
+def generate_copilot_response(question: str, data: PortfolioInsightInput) -> dict:
+    """Generate a question-aware investing copilot response.
+
+    Parameters
+    ----------
+    question:
+        The user's free-form investing question.
+    data:
+        Structured portfolio performance data.
+
+    Returns
+    -------
+    dict
+        ``{"response": str, "provider": str, "used_fallback": bool}``
+    """
+    errors = data.validate()
+    if errors:
+        logger.warning("PortfolioInsightInput validation errors: %s", errors)
+
+    provider = "groq"
+
+    try:
+        prompt = _build_copilot_prompt(question, data)
+
+        if not settings.groq_api_key:
+            raise ValueError("GROQ_API_KEY is not set.")
+
+        logger.info("Calling Groq for copilot response (question_type=%s).", _detect_question_type(question))
+        response_text = _call_groq(prompt)
+        return {"response": response_text, "provider": provider, "used_fallback": False}
+    except Exception:  # noqa: BLE001
+        logger.exception("Groq call failed; returning fallback copilot response.")
+
+    response_text = _build_copilot_fallback(question, data)
+    return {"response": response_text, "provider": provider, "used_fallback": True}
+
 
 def generate_portfolio_insights(data: PortfolioInsightInput) -> dict:
     """Generate a human-readable portfolio summary and return a structured response.

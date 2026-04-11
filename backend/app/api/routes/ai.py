@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from typing import Optional
 
-from app.services.ai import PortfolioInsightInput, generate_portfolio_insights
+from app.services.ai import PortfolioInsightInput, generate_portfolio_insights, generate_copilot_response
 from app.utils.security import get_current_user
 
 router = APIRouter()
@@ -36,6 +36,23 @@ class PortfolioInsightResponse(BaseModel):
     summary: str
     provider: str
     used_fallback: bool
+
+
+class PortfolioSummary(BaseModel):
+    total_value: float = Field(..., ge=0.0)
+    total_unrealized_gain_loss: float
+    daily_change_percent: Optional[float] = None
+    top_holdings: list[TopHolding] = Field(default_factory=list)
+    allocation: dict[str, float] = Field(default_factory=dict)
+
+
+class CopilotRequest(BaseModel):
+    question: str = Field(..., min_length=1)
+    portfolio: PortfolioSummary
+
+
+class CopilotResponse(BaseModel):
+    response: str
 
 
 # ---------------------------------------------------------------------------
@@ -66,3 +83,31 @@ def get_portfolio_insights(
 
     result = generate_portfolio_insights(data)
     return PortfolioInsightResponse(**result)
+
+
+@router.post(
+    "/analyze",
+    response_model=CopilotResponse,
+    summary="Ask the AI copilot a portfolio question",
+)
+def analyze_portfolio(
+    payload: CopilotRequest,
+    current_user=Depends(get_current_user),
+) -> CopilotResponse:
+    """Answer a free-form investing question with portfolio context.
+
+    Accepts a natural-language question and structured portfolio data.
+    Returns a concise, actionable response from the AI copilot.
+    Falls back to a deterministic rule-based answer when the AI provider is unavailable.
+    """
+    p = payload.portfolio
+    data = PortfolioInsightInput(
+        total_value=p.total_value,
+        total_unrealized_gain_loss=p.total_unrealized_gain_loss,
+        daily_change_percent=p.daily_change_percent,
+        top_holdings=[h.model_dump() for h in p.top_holdings],
+        allocation=p.allocation,
+    )
+
+    result = generate_copilot_response(payload.question, data)
+    return CopilotResponse(response=result["response"])

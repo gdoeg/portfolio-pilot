@@ -187,10 +187,32 @@ export interface AiInsightResponse {
   used_fallback: boolean;
 }
 
+export interface AiAnalyzeRequest {
+  question: string;
+  portfolio: {
+    total_value: number;
+    total_unrealized_gain_loss: number;
+    daily_change_percent?: number | null;
+    top_holdings: { symbol: string; weight: number }[];
+    allocation: Record<string, number>;
+  };
+}
+
+export interface AiAnalyzeResponse {
+  response: string;
+}
+
 export const ai = {
   /** POST /api/ai/insights */
   getInsights: (payload: AiInsightRequest) =>
     request<AiInsightResponse>("/ai/insights", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  /** POST /api/ai/analyze */
+  analyze: (payload: AiAnalyzeRequest) =>
+    request<AiAnalyzeResponse>("/ai/analyze", {
       method: "POST",
       body: JSON.stringify(payload),
     }),

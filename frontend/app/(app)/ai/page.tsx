@@ -23,16 +23,16 @@ const INITIAL_MESSAGES: Message[] = [
     id: "0",
     role: "assistant",
     content:
-      "Hi! I'm your AI portfolio assistant. Ask me anything about your holdings, performance, or investment strategy.",
+      "Hi! I'm your AI investing copilot. Ask me anything about your portfolio — risk, allocation, whether to buy, or anything else.",
     timestamp: "now",
   },
 ];
 
 const SUGGESTED_PROMPTS = [
-  "What is my best performing asset this month?",
-  "How diversified is my Growth Portfolio?",
-  "Should I rebalance my portfolio?",
-  "Summarize my total exposure to tech stocks",
+  "Analyze my portfolio",
+  "What's my risk level?",
+  "Should I buy more tech stocks?",
+  "How diversified am I?",
 ];
 
 export default function AIAssistantPage() {
@@ -52,7 +52,7 @@ export default function AIAssistantPage() {
     try {
       // Fetch portfolio list, then get performance for the first portfolio
       const portfolioList = await portfolios.list();
-      let insightPayload = {
+      let portfolioPayload = {
         total_value: 0,
         total_unrealized_gain_loss: 0,
         daily_change_percent: null as number | null,
@@ -74,7 +74,7 @@ export default function AIAssistantPage() {
           holdings.map((h) => [h.symbol, totalValue > 0 ? (h.current_value ?? 0) / totalValue : 0])
         );
 
-        insightPayload = {
+        portfolioPayload = {
           total_value: totalValue,
           total_unrealized_gain_loss: perf.totals.total_unrealized_gain_loss ?? 0,
           daily_change_percent: null,
@@ -83,22 +83,21 @@ export default function AIAssistantPage() {
         };
       }
 
-      const response = await ai.getInsights(insightPayload);
+      const result = await ai.analyze({ question: content, portfolio: portfolioPayload });
       const assistantMsg: Message = {
         id: crypto.randomUUID(),
         role: "assistant",
-        content: response.summary,
+        content: result.response,
         timestamp: new Date().toLocaleTimeString(),
       };
       setMessages((prev) => [...prev, assistantMsg]);
     } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Unable to get a response. Please try again.";
       const errorMsg: Message = {
         id: crypto.randomUUID(),
         role: "assistant",
-        content:
-          err instanceof Error
-            ? `Error: ${err.message}`
-            : "Unable to fetch AI insights. Please try again.",
+        content: `Sorry, something went wrong: ${message}`,
         timestamp: new Date().toLocaleTimeString(),
       };
       setMessages((prev) => [...prev, errorMsg]);
