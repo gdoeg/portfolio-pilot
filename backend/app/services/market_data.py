@@ -12,13 +12,42 @@ TODO: Use batch/bulk endpoints when Alpha Vantage introduces them for better sca
 
 import logging
 import threading
-import requests
 from typing import Optional
+
+import requests
+
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
 ALPHA_VANTAGE_BASE_URL = "https://www.alphavantage.co/query"
+
+
+class MarketDataError(Exception):
+    def __init__(self, detail: str, status_code: int = 502):
+        super().__init__(detail)
+        self.detail = detail
+        self.status_code = status_code
+
+
+class MissingAPIKeyError(MarketDataError):
+    def __init__(self):
+        super().__init__("Alpha Vantage API key is not configured.", status_code=500)
+
+
+class RateLimitError(MarketDataError):
+    def __init__(self):
+        super().__init__("Alpha Vantage rate limit exceeded. Please try again shortly.", status_code=429)
+
+
+class InvalidAPIKeyError(MarketDataError):
+    def __init__(self):
+        super().__init__("Alpha Vantage API key is invalid.", status_code=500)
+
+
+class SymbolNotFoundError(MarketDataError):
+    def __init__(self, symbol: str):
+        super().__init__(f"Could not retrieve data for symbol '{symbol}'.", status_code=404)
 
 # Process-wide in-memory price cache.  Prices are stored for the lifetime of
 # the process with no TTL or eviction.  For production use, replace with a
@@ -40,6 +69,52 @@ def _get_symbol_lock(symbol: str) -> threading.Lock:
         return _symbol_locks[symbol]
 
 
+def _get_api_key() -> str:
+    api_key = settings.alpha_vantage_api_key.strip()
+    if not api_key:
+        raise MissingAPIKeyError()
+    return api_key
+
+
+def _raise_for_provider_errors(data: dict) -> None:
+    note = data.get("Note")
+    if isinstance(note, str) and note.strip():
+        raise RateLimitError()
+
+    info = data.get("Information")
+    if isinstance(info, str) and info.strip():
+        if "api key" in info.lower() or "apikey" in info.lower():
+            raise InvalidAPIKeyError()
+        raise MarketDataError(info)
+
+    error_message = data.get("Error Message")
+    if isinstance(error_message, str) and error_message.strip():
+        if "api key" in error_message.lower() or "apikey" in error_message.lower():
+            raise InvalidAPIKeyError()
+
+
+def _fetch_alpha_vantage(function_name: str, **params) -> dict:
+    request_params = {
+        "function": function_name,
+        "apikey": _get_api_key(),
+        **params,
+    }
+
+    try:
+        response = requests.get(ALPHA_VANTAGE_BASE_URL, params=request_params, timeout=10)
+        response.raise_for_status()
+        data = response.json()
+    except requests.exceptions.RequestException as exc:
+        logger.error("HTTP error talking to Alpha Vantage: %s", exc)
+        raise MarketDataError("Failed to reach Alpha Vantage.") from exc
+    except ValueError as exc:
+        logger.error("Invalid JSON received from Alpha Vantage: %s", exc)
+        raise MarketDataError("Alpha Vantage returned an invalid response.") from exc
+
+    _raise_for_provider_errors(data)
+    return data
+
+
 def get_stock_price(symbol: str) -> Optional[float]:
     """Fetch the current stock price for *symbol* from Alpha Vantage GLOBAL_QUOTE.
 
@@ -51,8 +126,41 @@ def get_stock_price(symbol: str) -> Optional[float]:
     one thread fetches a given symbol at a time, preventing duplicate API calls
     when multiple threads request the same uncached symbol concurrently.
     """
-    quote = get_stock_quote(symbol)
+    try:
+        quote = get_stock_quote(symbol)
+    except MarketDataError as exc:
+        logger.warning("Could not fetch price for %s: %s", symbol, exc.detail)
+        return None
+
     return quote.get("price") if quote else None
+
+
+def search_stock_matches(query: str) -> list[dict]:
+    """Search Alpha Vantage symbols by company name or ticker fragment."""
+    normalized_query = query.strip()
+    if not normalized_query:
+        return []
+
+    data = _fetch_alpha_vantage("SYMBOL_SEARCH", keywords=normalized_query)
+    best_matches = data.get("bestMatches", [])
+    if not isinstance(best_matches, list):
+        return []
+
+    results = []
+    for match in best_matches:
+        if not isinstance(match, dict):
+            continue
+
+        symbol = str(match.get("1. symbol", "")).strip().upper()
+        name = str(match.get("2. name", "")).strip()
+        region = str(match.get("4. region", "")).strip()
+
+        if not symbol or not name:
+            continue
+
+        results.append({"symbol": symbol, "name": name, "region": region})
+
+    return results
 
 
 def get_stock_quote(symbol: str) -> Optional[dict]:
@@ -81,30 +189,14 @@ def get_stock_quote(symbol: str) -> Optional[dict]:
                 logger.debug("Cache hit for symbol %s (after lock)", symbol)
                 return _price_cache[symbol]
 
-        api_key = settings.alpha_vantage_api_key
-        if not api_key:
-            logger.warning(
-                "ALPHA_VANTAGE_API_KEY is not set. Cannot fetch price for %s.", symbol
-            )
-            return None
-
-        params = {
-            "function": "GLOBAL_QUOTE",
-            "symbol": symbol,
-            "apikey": api_key,
-        }
-
         try:
-            response = requests.get(ALPHA_VANTAGE_BASE_URL, params=params, timeout=10)
-            response.raise_for_status()
-            data = response.json()
-
+            data = _fetch_alpha_vantage("GLOBAL_QUOTE", symbol=symbol)
             global_quote = data.get("Global Quote", {})
             price_str = global_quote.get("05. price")
 
             if not price_str:
                 logger.warning("No price data returned for symbol %s. Response: %s", symbol, data)
-                return None
+                raise SymbolNotFoundError(symbol)
 
             price = float(price_str)
             change_str = global_quote.get("09. change")
@@ -119,12 +211,11 @@ def get_stock_quote(symbol: str) -> Optional[dict]:
             logger.debug("Fetched quote for %s: price=%.4f change=%s", symbol, price, change)
             return quote
 
-        except requests.exceptions.RequestException as exc:
-            logger.error("HTTP error fetching price for %s: %s", symbol, exc)
-            return None
-        except (ValueError, KeyError) as exc:
+        except MarketDataError:
+            raise
+        except (ValueError, KeyError, TypeError) as exc:
             logger.error("Unexpected response format for %s: %s", symbol, exc)
-            return None
+            raise MarketDataError("Alpha Vantage returned an unexpected quote payload.") from exc
 
 
 def clear_price_cache() -> None:

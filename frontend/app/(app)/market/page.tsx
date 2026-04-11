@@ -1,25 +1,52 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { TrendingUp } from "lucide-react";
 
 import StockSearch from "@/components/market/StockSearch";
 import WatchlistSidebar from "@/components/market/WatchlistSidebar";
 import { FadeIn } from "@/components/ui/motion";
-import { StockQuote } from "@/lib/apiClient";
+import { StockQuote, watchlist as watchlistApi } from "@/lib/apiClient";
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
 
 export default function MarketPage() {
   const [watchlist, setWatchlist] = useState<string[]>([]);
+  const [isWatchlistLoading, setIsWatchlistLoading] = useState(true);
+  const [watchlistError, setWatchlistError] = useState<string | null>(null);
 
-  function handleAddToWatchlist(quote: StockQuote) {
-    setWatchlist((prev) =>
-      prev.includes(quote.symbol) ? prev : [...prev, quote.symbol]
-    );
-  }
+  const loadWatchlist = useCallback(async () => {
+    setIsWatchlistLoading(true);
+    setWatchlistError(null);
 
-  function handleRemoveFromWatchlist(symbol: string) {
-    setWatchlist((prev) => prev.filter((s) => s !== symbol));
-  }
+    try {
+      const items = await watchlistApi.list();
+      setWatchlist(items.map((item) => item.symbol));
+    } catch (error) {
+      setWatchlist([]);
+      setWatchlistError(getErrorMessage(error, "Could not load watchlist."));
+    } finally {
+      setIsWatchlistLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadWatchlist();
+  }, [loadWatchlist]);
+
+  const handleAddToWatchlist = useCallback(async (quote: StockQuote) => {
+    setWatchlistError(null);
+    const item = await watchlistApi.add({ symbol: quote.symbol });
+    setWatchlist((prev) => (prev.includes(item.symbol) ? prev : [item.symbol, ...prev]));
+  }, []);
+
+  const handleRemoveFromWatchlist = useCallback(async (symbol: string) => {
+    setWatchlistError(null);
+    await watchlistApi.remove(symbol);
+    setWatchlist((prev) => prev.filter((entry) => entry !== symbol));
+  }, []);
 
   return (
     <div className="space-y-5 sm:space-y-6 2xl:space-y-8">
@@ -43,12 +70,17 @@ export default function MarketPage() {
       <div className="grid gap-4 lg:grid-cols-3 lg:gap-5 2xl:gap-6">
         {/* Main content: search + result */}
         <div className="lg:col-span-2">
-          <StockSearch onAddToWatchlist={handleAddToWatchlist} />
+          <StockSearch onAddToWatchlist={handleAddToWatchlist} watchedSymbols={watchlist} />
         </div>
 
         {/* Watchlist sidebar */}
         <div className="lg:col-span-1">
-          <WatchlistSidebar watchlist={watchlist} onRemove={handleRemoveFromWatchlist} />
+          <WatchlistSidebar
+            watchlist={watchlist}
+            onRemove={handleRemoveFromWatchlist}
+            isLoading={isWatchlistLoading}
+            error={watchlistError}
+          />
         </div>
       </div>
     </div>

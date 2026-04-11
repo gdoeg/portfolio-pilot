@@ -59,8 +59,23 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
   if (!response.ok) {
     const errorBody = await response.text().catch(() => "");
+    let detail = errorBody || response.statusText;
+
+    if (errorBody) {
+      try {
+        const parsed = JSON.parse(errorBody) as { detail?: string | { msg?: string }[] };
+        if (typeof parsed.detail === "string") {
+          detail = parsed.detail;
+        } else if (Array.isArray(parsed.detail) && parsed.detail[0]?.msg) {
+          detail = parsed.detail[0].msg;
+        }
+      } catch {
+        detail = errorBody;
+      }
+    }
+
     throw new Error(
-      `API error ${response.status} on ${path}: ${errorBody || response.statusText}`
+      `API error ${response.status} on ${path}: ${detail}`
     );
   }
 
@@ -213,7 +228,41 @@ export interface StockQuote {
   change: number | null;
 }
 
+export interface StockSearchResult {
+  symbol: string;
+  name: string;
+  region: string;
+}
+
+export interface WatchlistItem {
+  symbol: string;
+}
+
 export const stocks = {
+  /** GET /api/stocks/search?q=... */
+  search: (query: string) =>
+    request<StockSearchResult[]>("/stocks/search", {
+      params: { q: query },
+    }),
+
   /** GET /api/stocks/{symbol} */
   getQuote: (symbol: string) => request<StockQuote>(`/stocks/${symbol.toUpperCase()}`),
+};
+
+export const watchlist = {
+  /** GET /api/watchlist */
+  list: () => request<WatchlistItem[]>("/watchlist/"),
+
+  /** POST /api/watchlist */
+  add: (payload: WatchlistItem) =>
+    request<WatchlistItem>("/watchlist/", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  /** DELETE /api/watchlist/{symbol} */
+  remove: (symbol: string) =>
+    request<void>(`/watchlist/${symbol.toUpperCase()}`, {
+      method: "DELETE",
+    }),
 };
