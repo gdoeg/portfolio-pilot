@@ -342,6 +342,11 @@ export interface StockSearchResult {
   region: string;
 }
 
+export interface StockHistoryPoint {
+  date: string;
+  price: number;
+}
+
 export interface WatchlistItem {
   symbol: string;
 }
@@ -356,6 +361,10 @@ export const stocks = {
 
   /** GET /api/stocks/{symbol} */
   getQuote: (symbol: string) => request<StockQuote>(`/stocks/${symbol.toUpperCase()}`),
+
+  /** GET /api/stocks/{symbol}/history */
+  getHistory: (symbol: string) =>
+    request<StockHistoryPoint[]>(`/stocks/${symbol.toUpperCase()}/history`),
 };
 
 export const watchlist = {

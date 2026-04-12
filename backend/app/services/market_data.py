@@ -60,6 +60,10 @@ SEARCH_CACHE_TTL_SECONDS = 300
 _search_cache: dict[str, dict] = {}
 _search_cache_lock = threading.Lock()
 
+HISTORY_CACHE_TTL_SECONDS = 3600  # daily data updates once per day; 1-hour TTL is sufficient
+_history_cache: dict[str, dict] = {}
+_history_cache_lock = threading.Lock()
+
 # Per-symbol locks prevent multiple concurrent threads from issuing duplicate
 # Alpha Vantage calls for the same symbol before the first response is cached.
 _symbol_locks: dict[str, threading.Lock] = {}
@@ -309,6 +313,66 @@ def get_stock_quote(symbol: str) -> Optional[dict]:
             raise MarketDataError("Alpha Vantage returned an unexpected quote payload.") from exc
 
 
+def _get_cached_history(symbol: str) -> Optional[list[dict]]:
+    now = time.monotonic()
+    with _history_cache_lock:
+        cached_entry = _history_cache.get(symbol)
+        if not cached_entry:
+            return None
+        if now - cached_entry["created_at"] >= HISTORY_CACHE_TTL_SECONDS:
+            _history_cache.pop(symbol, None)
+            return None
+        logger.debug("History cache hit for symbol %s", symbol)
+        return list(cached_entry["data"])
+
+
+def _set_cached_history(symbol: str, data: list[dict]) -> None:
+    with _history_cache_lock:
+        _history_cache[symbol] = {
+            "created_at": time.monotonic(),
+            "data": list(data),
+        }
+
+
+def get_stock_history(symbol: str, days: int = 90) -> list[dict]:
+    """Fetch daily closing price history for *symbol* using TIME_SERIES_DAILY.
+
+    Returns a list of ``{"date": str, "price": float}`` dicts sorted in
+    ascending date order, limited to the most recent *days* entries.
+    Results are cached for HISTORY_CACHE_TTL_SECONDS to avoid redundant API calls.
+    """
+    symbol = symbol.upper()
+
+    cached = _get_cached_history(symbol)
+    if cached is not None:
+        return cached
+
+    data = _fetch_alpha_vantage("TIME_SERIES_DAILY", symbol=symbol)
+    time_series = data.get("Time Series (Daily)")
+    if not time_series or not isinstance(time_series, dict):
+        raise SymbolNotFoundError(symbol)
+
+    points: list[dict] = []
+    for date_str, values in time_series.items():
+        if not isinstance(values, dict):
+            continue
+        close_str = values.get("4. close")
+        if close_str is None:
+            continue
+        try:
+            price = float(close_str)
+        except (ValueError, TypeError):
+            continue
+        points.append({"date": date_str, "price": price})
+
+    # Alpha Vantage date keys are ISO 8601 (YYYY-MM-DD), so lexicographic sort
+    # is equivalent to chronological sort.
+    points.sort(key=lambda p: p["date"])
+    result = points[-days:]
+    _set_cached_history(symbol, result)
+    return result
+
+
 def clear_price_cache() -> None:
     """Clear the process-wide price cache and per-symbol locks (thread-safe).
 
@@ -320,3 +384,5 @@ def clear_price_cache() -> None:
         _symbol_locks.clear()
     with _search_cache_lock:
         _search_cache.clear()
+    with _history_cache_lock:
+        _history_cache.clear()
