@@ -8,60 +8,121 @@ import {
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
-import { auth, clearToken, getToken, setToken } from "@/lib/apiClient";
-
-interface AuthUser {
-  email: string;
-}
+import { ApiError, auth, clearToken, getToken, setToken, UserProfile } from "@/lib/apiClient";
 
 interface AuthContextValue {
   token: string | null;
-  user: AuthUser | null;
+  user: UserProfile | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string) => Promise<void>;
   logout: () => void;
+  refreshUser: () => Promise<UserProfile | null>;
+  syncUser: (user: UserProfile | null) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const [token, setTokenState] = useState<string | null>(null);
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [token, setTokenState] = useState<string | null>(() => getToken());
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [isLoading, setIsLoading] = useState(() => Boolean(getToken()));
+
+  const syncUser = useCallback((nextUser: UserProfile | null) => {
+    setUser(nextUser);
+  }, []);
+
+  const refreshUser = useCallback(async () => {
+    try {
+      const profile = await auth.me();
+      setUser(profile);
+      return profile;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        clearToken();
+        setTokenState(null);
+        setUser(null);
+        return null;
+      }
+      throw error;
+    }
+  }, []);
 
   // Rehydrate from localStorage on mount
   useEffect(() => {
-    const stored = getToken();
-    if (stored) {
-      setTokenState(stored);
-      // Decode basic user info from JWT payload (no signature verification needed client-side)
+    if (!token) {
+      return;
+    }
+
+    let isMounted = true;
+
+    async function hydrateFromToken() {
       try {
-        const parts = stored.split(".");
-        if (parts.length === 3) {
-          const payload = JSON.parse(atob(parts[1]));
-          if (payload?.sub) setUser({ email: payload.sub });
-        } else {
+        const parts = token.split(".");
+        if (parts.length !== 3) {
           clearToken();
+          if (isMounted) {
+            setTokenState(null);
+          }
+          return;
         }
+
+        const payload = JSON.parse(atob(parts[1]));
+        if (payload?.sub && isMounted) {
+          setUser({
+            id: "",
+            email: payload.sub,
+            first_name: null,
+            last_name: null,
+            username: null,
+            cash_balance: 0,
+            updated_at: new Date(0).toISOString(),
+          });
+        }
+
+        await refreshUser();
       } catch {
-        // Invalid token format – clear it
         clearToken();
+        if (isMounted) {
+          setTokenState(null);
+          setUser(null);
+        }
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
       }
     }
-    setIsLoading(false);
-  }, []);
+
+    void hydrateFromToken();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [refreshUser, token]);
 
   const login = useCallback(
     async (email: string, password: string) => {
       const response = await auth.login(email, password);
       setToken(response.access_token);
       setTokenState(response.access_token);
-      setUser({ email });
+      try {
+        await refreshUser();
+      } catch {
+        setUser({
+          id: "",
+          email,
+          first_name: null,
+          last_name: null,
+          username: null,
+          cash_balance: 0,
+          updated_at: new Date(0).toISOString(),
+        });
+      }
       router.push("/dashboard");
     },
-    [router]
+    [refreshUser, router]
   );
 
   const register = useCallback(
@@ -81,7 +142,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   return (
-    <AuthContext.Provider value={{ token, user, isLoading, login, register, logout }}>
+    <AuthContext.Provider value={{ token, user, isLoading, login, register, logout, refreshUser, syncUser }}>
       {children}
     </AuthContext.Provider>
   );

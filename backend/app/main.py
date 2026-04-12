@@ -6,7 +6,7 @@ Main entry point for the FastAPI application.
 """
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.routes import ai, auth, portfolios, stocks, transactions, watchlist as watchlist_routes
+from app.api.routes import ai, auth, portfolios, stocks, transactions, users, watchlist as watchlist_routes
 from app.core.config import settings
 from app.core.database import Base, engine, ensure_runtime_schema
 from app.models import user, portfolio, transaction, watchlist, watchlist_item, ai_conversation
@@ -42,3 +42,4 @@ app.include_router(transactions.router, prefix="/api/transactions", tags=["trans
 app.include_router(stocks.router, prefix="/api/stocks", tags=["stocks"])
 app.include_router(watchlist_routes.router, prefix="/api/watchlist", tags=["watchlist"])
 app.include_router(ai.router, prefix="/api/ai", tags=["ai"])
+app.include_router(users.router, prefix="/api/users", tags=["users"])

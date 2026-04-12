@@ -33,17 +33,24 @@ def ensure_runtime_schema() -> None:
         logger.exception("Unable to inspect database schema.")
         return
 
-    if "cash_balance" in user_columns:
-        return
-
     try:
         with engine.begin() as connection:
-            connection.execute(
-                text("ALTER TABLE users ADD COLUMN cash_balance FLOAT NOT NULL DEFAULT 10000")
-            )
-        logger.info("Added users.cash_balance column with default paper cash balance.")
+            if "first_name" not in user_columns:
+                connection.execute(text("ALTER TABLE users ADD COLUMN first_name VARCHAR"))
+                logger.info("Added users.first_name column.")
+            if "last_name" not in user_columns:
+                connection.execute(text("ALTER TABLE users ADD COLUMN last_name VARCHAR"))
+                logger.info("Added users.last_name column.")
+            if "username" not in user_columns:
+                connection.execute(text("ALTER TABLE users ADD COLUMN username VARCHAR"))
+                logger.info("Added users.username column.")
+            if "cash_balance" not in user_columns:
+                connection.execute(
+                    text("ALTER TABLE users ADD COLUMN cash_balance FLOAT NOT NULL DEFAULT 10000")
+                )
+                logger.info("Added users.cash_balance column with default paper cash balance.")
     except SQLAlchemyError:
-        logger.exception("Unable to add users.cash_balance column.")
+        logger.exception("Unable to apply runtime user schema patches.")
 
 def get_db():
     db = SessionLocal()

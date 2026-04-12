@@ -22,11 +22,16 @@ export default function Navbar({ isSidebarOpen, onMenuToggle }: NavbarProps) {
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" / ");
 
-  const displayName = user?.email ?? "Guest";
+  const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(" ");
+  const displayName = fullName || user?.username || user?.email || "Guest";
   const displayEmail = user?.email ?? "Not signed in";
-  const initials = user?.email
-    ? user.email.split("@")[0].slice(0, 2).toUpperCase()
-    : "G";
+  const initialsSource = fullName || user?.username || user?.email || "Guest";
+  const initials = initialsSource
+    .split(/\s+|@|_|\./)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("") || "G";
 
   return (
     <header className="relative z-20 h-16 px-4 pt-0 sm:h-auto sm:px-6 sm:pt-6">
