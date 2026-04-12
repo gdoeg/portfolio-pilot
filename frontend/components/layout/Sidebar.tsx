@@ -110,7 +110,7 @@ export default function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse
         <div className={cn("mt-auto space-y-3 rounded-[24px] border border-white/10 bg-white/6 transition-all duration-300", isCollapsed ? "p-3 md:px-2.5 md:py-3" : "p-4 md:px-3 md:py-3 xl:space-y-3 xl:p-4 2xl:p-5")}>
           <p className={cn("text-xs uppercase tracking-[0.18em] text-slate-500 xl:text-[13px] md:hidden", !isCollapsed && "lg:block", isCollapsed && "lg:hidden")}>Workspace actions</p>
           <Link
-            href="#"
+            href="/settings"
             title={isCollapsed ? "Settings" : undefined}
             className={cn(
               "flex items-center gap-3 rounded-2xl px-3 py-2 text-sm text-slate-300 transition-all duration-300 hover:bg-white/8 hover:text-white xl:gap-3.5 xl:px-4 xl:py-2.5 xl:text-[15px] 2xl:text-base",
