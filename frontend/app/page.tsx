@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Bot, ChartColumnBig, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, Bot, ChartColumnBig, FlaskConical, ShieldCheck, Sparkles } from "lucide-react";
 
 import PublicShell from "@/components/layout/PublicShell";
 import { buttonVariants } from "@/components/ui/buttonVariants";
@@ -104,6 +104,18 @@ export default function LandingPage() {
               </Card>
             </FadeIn>
           </div>
+        </section>
+
+        <section className="px-4 pb-8 sm:px-6 sm:pb-10 lg:px-8">
+          <FadeIn className="mx-auto max-w-7xl">
+            <div className="flex items-start gap-4 rounded-2xl border border-sky-400/20 bg-sky-950/30 px-5 py-4 backdrop-blur-xl sm:items-center sm:px-6 sm:py-5">
+              <FlaskConical className="mt-0.5 size-5 shrink-0 text-sky-400 sm:mt-0 sm:size-6" />
+              <p className="text-sm leading-6 text-slate-300 sm:text-base sm:leading-7">
+                <span className="font-semibold text-white">Paper trading platform.</span>{" "}
+                PortfolioPilot simulates a real brokerage account using live market data. No real money is used.
+              </p>
+            </div>
+          </FadeIn>
         </section>
 
         <section className="px-4 pb-4 sm:px-6 sm:pb-6 lg:px-8">
