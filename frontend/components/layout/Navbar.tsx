@@ -25,7 +25,7 @@ export default function Navbar({ isSidebarOpen, onMenuToggle }: NavbarProps) {
   const displayName = user?.email ?? "Guest";
   const displayEmail = user?.email ?? "Not signed in";
   const initials = user?.email
-    ? user.email.slice(0, 2).toUpperCase()
+    ? user.email.split("@")[0].slice(0, 2).toUpperCase()
     : "G";
 
   return (
