@@ -6,9 +6,10 @@ import { Search } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { FadeIn } from "@/components/ui/motion";
-import { stocks, StockQuote, StockSearchResult } from "@/lib/apiClient";
+import { stocks, StockHistoryPoint, StockQuote, StockSearchResult } from "@/lib/apiClient";
 import StockAutocompleteField from "@/components/market/StockAutocompleteField";
 import { useStockSymbolSearch } from "@/components/market/useStockSymbolSearch";
+import StockLineChart from "@/components/charts/StockLineChart";
 
 interface StockSearchProps {
   onAddToWatchlist: (quote: StockQuote) => Promise<void> | void;
@@ -27,9 +28,13 @@ export default function StockSearch({ onAddToWatchlist, watchedSymbols }: StockS
   const [query, setQuery] = useState("");
   const [quote, setQuote] = useState<StockQuote | null>(null);
   const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
+  const [selectedResult, setSelectedResult] = useState<StockSearchResult | null>(null);
+  const [historicalData, setHistoricalData] = useState<StockHistoryPoint[] | null>(null);
   const [isFetchingQuote, setIsFetchingQuote] = useState(false);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
   const [addError, setAddError] = useState<string | null>(null);
 
   const { searchResults, isSearching, searchError } = useStockSymbolSearch(query, selectedSymbol);
@@ -37,7 +42,6 @@ export default function StockSearch({ onAddToWatchlist, watchedSymbols }: StockS
   async function loadQuote(symbol: string) {
     setIsFetchingQuote(true);
     setQuoteError(null);
-    setAddError(null);
     setQuote(null);
 
     try {
@@ -50,9 +54,40 @@ export default function StockSearch({ onAddToWatchlist, watchedSymbols }: StockS
     }
   }
 
+  async function loadHistory(symbol: string) {
+    setIsLoadingHistory(true);
+    setHistoryError(null);
+    setHistoricalData(null);
+
+    try {
+      const result = await stocks.getHistory(symbol);
+      setHistoricalData(result);
+    } catch (error) {
+      setHistoryError(getErrorMessage(error, `Could not load chart data for ${symbol}.`));
+    } finally {
+      setIsLoadingHistory(false);
+    }
+  }
+
+  function handleSearchQueryChange(value: string) {
+    setSelectedSymbol(null);
+    setSelectedResult(null);
+    setQuery(value);
+    setQuote(null);
+    setHistoricalData(null);
+    setQuoteError(null);
+    setHistoryError(null);
+    setAddError(null);
+  }
+
   async function handleSelectResult(result: StockSearchResult) {
+    setSelectedResult(result);
     setSelectedSymbol(result.symbol);
     setQuery(result.symbol);
+    setAddError(null);
+
+    // Fetch quote and history in parallel
+    void loadHistory(result.symbol);
     await loadQuote(result.symbol);
   }
 
@@ -74,6 +109,7 @@ export default function StockSearch({ onAddToWatchlist, watchedSymbols }: StockS
   const changePositive = quote?.change !== null && quote?.change !== undefined && quote.change >= 0;
   const isLoading = isSearching || isFetchingQuote;
   const isSelectedInWatchlist = !!quote && watchedSymbols.includes(quote.symbol);
+  const showStockDetail = (quote || isFetchingQuote || quoteError) && selectedSymbol;
 
   return (
     <Card className="glass-panel-strong overflow-visible" glow>
@@ -92,13 +128,7 @@ export default function StockSearch({ onAddToWatchlist, watchedSymbols }: StockS
             placeholder="Search by company or symbol"
             ariaLabel="Search stocks"
             leadingIcon={<Search className="size-4" />}
-            onSearchQueryChange={(value) => {
-              setSelectedSymbol(null);
-              setQuery(value);
-              setQuote(null);
-              setQuoteError(null);
-              setAddError(null);
-            }}
+            onSearchQueryChange={handleSearchQueryChange}
             onSelectResult={handleSelectResult}
           />
           <p className="text-xs uppercase tracking-[0.18em] text-slate-500">
@@ -131,25 +161,38 @@ export default function StockSearch({ onAddToWatchlist, watchedSymbols }: StockS
           </FadeIn>
         )}
 
-        {quote && !isFetchingQuote && (
+        {showStockDetail && !isFetchingQuote && (
           <FadeIn>
-            <div className="rounded-2xl border border-white/10 bg-white/6 p-4">
+            <div className="space-y-4 rounded-2xl border border-white/10 bg-white/6 p-4">
+              {/* Symbol, company name, price, change */}
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-xs uppercase tracking-[0.18em] text-slate-500">Symbol</p>
-                  <p className="mt-1 text-2xl font-semibold text-white">{quote.symbol}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-xs uppercase tracking-[0.18em] text-slate-500">Current Price</p>
-                  <p className="mt-1 text-2xl font-semibold text-white">{fmtUsd(quote.price)}</p>
-                  {quote.change !== null && quote.change !== undefined && (
-                    <p className={`mt-1 text-sm font-medium ${changePositive ? "text-emerald-400" : "text-red-400"}`}>
-                      {changePositive ? "▲" : "▼"} {fmtUsd(Math.abs(quote.change))}
-                    </p>
+                  <p className="text-2xl font-semibold text-white">{selectedSymbol}</p>
+                  {selectedResult?.name && (
+                    <p className="mt-0.5 text-sm text-slate-400">{selectedResult.name}</p>
                   )}
                 </div>
+                {quote && (
+                  <div className="text-right">
+                    <p className="text-2xl font-semibold text-white">{fmtUsd(quote.price)}</p>
+                    {quote.change !== null && quote.change !== undefined && (
+                      <p className={`mt-1 text-sm font-medium ${changePositive ? "text-emerald-400" : "text-red-400"}`}>
+                        {changePositive ? "▲" : "▼"} {fmtUsd(Math.abs(quote.change))}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
-              <div className="mt-4">
+
+              {/* Chart */}
+              <StockLineChart
+                data={historicalData ?? []}
+                isLoading={isLoadingHistory}
+                error={historyError}
+              />
+
+              {/* Add to watchlist */}
+              {quote && (
                 <Button
                   size="sm"
                   variant="secondary"
@@ -158,7 +201,7 @@ export default function StockSearch({ onAddToWatchlist, watchedSymbols }: StockS
                 >
                   {isSelectedInWatchlist ? "In Watchlist" : isAdding ? "Adding…" : "+ Add to Watchlist"}
                 </Button>
-              </div>
+              )}
             </div>
           </FadeIn>
         )}
