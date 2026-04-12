@@ -16,3 +16,4 @@ class User(Base, TimestampMixin):
     cash_balance = Column(Float, nullable=False, default=10000.0)
     portfolios = relationship("Portfolio", back_populates="user", cascade="all, delete-orphan")
     watchlists = relationship("Watchlist", back_populates="user", cascade="all, delete-orphan")
+    alerts = relationship("Alert", back_populates="user", cascade="all, delete-orphan")
