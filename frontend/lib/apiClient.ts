@@ -116,7 +116,18 @@ export interface RegisterPayload {
 export interface UserProfile {
   id: string;
   email: string;
+  first_name: string | null;
+  last_name: string | null;
+  username: string | null;
   cash_balance: number;
+  updated_at: string;
+}
+
+export interface UserProfileUpdatePayload {
+  first_name?: string;
+  last_name?: string;
+  username?: string;
+  password?: string;
 }
 
 export const auth = {
@@ -143,6 +154,15 @@ export const auth = {
 
   /** GET /api/auth/me */
   me: () => request<UserProfile>("/auth/me"),
+};
+
+export const users = {
+  /** PUT /api/users/me */
+  updateMe: (payload: UserProfileUpdatePayload) =>
+    request<UserProfile>("/users/me", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
 };
 
 // ---------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 from fastapi import HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from app.models.user import User
-from app.schemas.user import UserCreate, UserOut
+from app.schemas.user import UserCreate
 from app.services.portfolio import create_user_portfolio
 from app.utils.security import verify_password, get_password_hash, create_access_token
 from sqlalchemy.orm import Session
@@ -20,7 +20,7 @@ class AuthService:
         create_user_portfolio(db, db_user.id, commit=False)
         db.commit()
         db.refresh(db_user)
-        return UserOut(id=db_user.id, email=db_user.email, cash_balance=db_user.cash_balance)
+        return db_user
 
     def login_user(self, form_data: OAuth2PasswordRequestForm, db: Session):
         user = db.query(User).filter(User.email == form_data.username).first()
