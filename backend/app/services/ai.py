@@ -569,6 +569,56 @@ def generate_copilot_response(
     return {"response": response_text, "provider": provider, "used_fallback": True}
 
 
+def generate_guest_copilot_response(question: str) -> dict:
+    """Generate a guest-mode copilot response with educational context only.
+
+    This function is used for unauthenticated users. It provides general financial
+    education without access to portfolio data or personalized investment advice.
+
+    Parameters
+    ----------
+    question:
+        The user's free-form investing question.
+
+    Returns
+    -------
+    dict
+        ``{"response": str, "provider": str, "used_fallback": bool}``
+    """
+    provider = "groq"
+    guest_system_prompt = (
+        "The user is in guest mode. Provide general educational financial insights only. "
+        "Do not give personalized investment advice. Do not assume access to a portfolio. "
+        "You are a knowledgeable financial educator. Answer the user's question with clear, "
+        "educational explanations about stock markets, investing concepts, and financial terms. "
+        "Keep your response concise (under 5 sentences) and avoid generic disclaimers. "
+        "Do not execute or suggest specific trades."
+    )
+
+    try:
+        if not settings.groq_api_key:
+            raise ValueError("GROQ_API_KEY is not set.")
+
+        messages = [
+            {"role": "system", "content": guest_system_prompt},
+            {"role": "user", "content": question.strip()},
+        ]
+        logger.info("Calling Groq for guest copilot response.")
+        response_text = _call_groq(messages)
+        return {"response": response_text, "provider": provider, "used_fallback": False}
+    except Exception:  # noqa: BLE001
+        logger.exception("Groq call failed for guest; returning fallback response.")
+
+    return {
+        "response": (
+            "I can help with general financial education. "
+            "For personalized portfolio insights and trading features, please sign in to your account. "
+            "Feel free to ask me about investing concepts, market terminology, or general financial topics."
+        ),
+        "provider": provider,
+        "used_fallback": True,
+    }
+
 def generate_portfolio_insights(data: PortfolioInsightInput) -> dict:
     """Generate a human-readable portfolio summary and return a structured response.
 

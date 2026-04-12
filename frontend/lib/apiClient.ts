@@ -253,6 +253,13 @@ export const ai = {
       body: JSON.stringify(payload),
     }),
 
+  /** POST /api/ai/guest-analyze (no auth required) */
+  analyzeGuest: (question: string) =>
+    request<{ response: string }>("/ai/guest-analyze", {
+      method: "POST",
+      body: JSON.stringify({ question }),
+    }),
+
   /** GET /api/ai/conversation */
   getConversationHistory: () => request<AiConversationHistoryResponse>("/ai/conversation"),
 };

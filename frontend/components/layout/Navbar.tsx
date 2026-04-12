@@ -6,9 +6,7 @@ import { Bell, Menu, Search } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-
-// TODO: Replace static user with auth context / session
-const user = { name: "Jane Doe", email: "jane@example.com", initials: "JD" };
+import { useAuth } from "@/context/AuthContext";
 
 type NavbarProps = {
   isSidebarOpen: boolean;
@@ -17,11 +15,18 @@ type NavbarProps = {
 
 export default function Navbar({ isSidebarOpen, onMenuToggle }: NavbarProps) {
   const pathname = usePathname();
+  const { user } = useAuth();
   const pageLabel = pathname
     .split("/")
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" / ");
+
+  const displayName = user?.email ?? "Guest";
+  const displayEmail = user?.email ?? "Not signed in";
+  const initials = user?.email
+    ? user.email.split("@")[0].slice(0, 2).toUpperCase()
+    : "G";
 
   return (
     <header className="relative z-20 h-16 px-4 pt-0 sm:h-auto sm:px-6 sm:pt-6">
@@ -60,11 +65,11 @@ export default function Navbar({ isSidebarOpen, onMenuToggle }: NavbarProps) {
             </Button>
             <div className="flex items-center gap-2.5 rounded-full border border-white/10 bg-white/6 px-2 py-1.5 backdrop-blur-xl xl:gap-3 xl:px-2.5 xl:py-2">
               <div className="hidden text-right sm:block">
-                <p className="text-sm font-medium text-white xl:text-sm">{user.name}</p>
-                <p className="text-xs text-slate-400 xl:text-sm">{user.email}</p>
+                <p className="text-sm font-medium text-white xl:text-sm">{displayName}</p>
+                <p className="text-xs text-slate-400 xl:text-sm">{displayEmail}</p>
               </div>
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[linear-gradient(135deg,rgba(124,58,237,0.95),rgba(56,189,248,0.9))] text-xs font-semibold text-white shadow-[0_12px_30px_rgba(76,92,255,0.35)] sm:h-10 sm:w-10 xl:h-11 xl:w-11 xl:text-sm 2xl:h-12 2xl:w-12">
-                {user.initials}
+                {initials}
               </div>
             </div>
           </div>
