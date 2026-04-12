@@ -42,6 +42,7 @@ export default function StockSearch({ onAddToWatchlist, watchedSymbols }: StockS
   async function loadQuote(symbol: string) {
     setIsFetchingQuote(true);
     setQuoteError(null);
+    setAddError(null);
     setQuote(null);
 
     try {

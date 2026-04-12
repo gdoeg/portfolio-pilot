@@ -365,6 +365,8 @@ def get_stock_history(symbol: str, days: int = 90) -> list[dict]:
             continue
         points.append({"date": date_str, "price": price})
 
+    # Alpha Vantage date keys are ISO 8601 (YYYY-MM-DD), so lexicographic sort
+    # is equivalent to chronological sort.
     points.sort(key=lambda p: p["date"])
     result = points[-days:]
     _set_cached_history(symbol, result)
