@@ -6,6 +6,7 @@ import { Bot, ChartColumnBig, LayoutDashboard, LogOut, PanelLeftClose, PanelLeft
 
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/context/AuthContext";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: ChartColumnBig },
@@ -24,6 +25,7 @@ type SidebarProps = {
 
 export default function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse }: SidebarProps) {
   const pathname = usePathname();
+  const { logout } = useAuth();
 
   return (
     <>
@@ -122,6 +124,7 @@ export default function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse
           <Button
             variant="ghost"
             title={isCollapsed ? "Log out" : undefined}
+            onClick={logout}
             className={cn(
               "h-10 w-full px-3 text-sm text-slate-300 transition-all duration-300 xl:h-11 xl:px-4 xl:text-[15px] 2xl:text-base",
               "md:justify-center md:px-0 lg:justify-start lg:px-3 xl:px-4",
