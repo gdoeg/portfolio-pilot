@@ -1,17 +1,27 @@
-from pydantic import BaseModel, UUID4
-from typing import Optional
+from pydantic import BaseModel, Field, UUID4
+
 from .base import TimestampSchema
 
-class AIConversationBase(BaseModel):
-    title: Optional[str] = None
-    messages: Optional[str] = None  # JSON or text blob
 
-class AIConversationCreate(AIConversationBase):
-    user_id: UUID4
-
-class AIConversationRead(AIConversationBase, TimestampSchema):
+class ConversationRead(TimestampSchema):
     id: UUID4
     user_id: UUID4
 
     class Config:
         from_attributes = True
+
+
+class MessageRead(BaseModel):
+    id: UUID4
+    conversation_id: UUID4
+    role: str
+    content: str
+    created_at: TimestampSchema.model_fields["created_at"].annotation
+
+    class Config:
+        from_attributes = True
+
+
+class ConversationHistoryResponse(BaseModel):
+    conversation_id: UUID4 | None = None
+    messages: list[MessageRead] = Field(default_factory=list)

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import PortfolioSummary from "@/components/dashboard/PortfolioSummary";
 import PortfolioCard from "@/components/portfolio/PortfolioCard";
 import { FadeIn, FadeInStagger } from "@/components/ui/motion";
@@ -9,14 +9,44 @@ import { portfolios, Portfolio } from "@/lib/apiClient";
 export default function PortfolioPage() {
   const [portfolioList, setPortfolioList] = useState<Portfolio[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isCreatingPortfolio, setIsCreatingPortfolio] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    portfolios.list()
-      .then(setPortfolioList)
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load portfolios"))
-      .finally(() => setIsLoading(false));
+  const fetchPortfolios = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const list = await portfolios.list();
+      setPortfolioList(list);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load portfolios");
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchPortfolios();
+  }, [fetchPortfolios]);
+
+  const nextPortfolioName = portfolioList.length === 0
+    ? "My Portfolio"
+    : `Portfolio ${portfolioList.length + 1}`;
+
+  const handleCreatePortfolio = useCallback(async () => {
+    setIsCreatingPortfolio(true);
+    setError(null);
+
+    try {
+      await portfolios.create(nextPortfolioName);
+      await fetchPortfolios();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create portfolio");
+    } finally {
+      setIsCreatingPortfolio(false);
+    }
+  }, [fetchPortfolios, nextPortfolioName]);
 
   const hasPortfolios = portfolioList.length > 0;
 
@@ -69,6 +99,8 @@ export default function PortfolioPage() {
               change: 0,
               assetCount: 0,
             }))}
+            onCreate={handleCreatePortfolio}
+            isCreating={isCreatingPortfolio}
           />
         </>
       ) : (
@@ -78,6 +110,13 @@ export default function PortfolioPage() {
             <p className="mt-2 text-sm text-slate-400">
               Create your first portfolio to start tracking holdings, performance, and allocation.
             </p>
+            <div className="mt-4 flex justify-center">
+              <PortfolioSummary
+                portfolios={[]}
+                onCreate={handleCreatePortfolio}
+                isCreating={isCreatingPortfolio}
+              />
+            </div>
           </div>
         </FadeIn>
       )}

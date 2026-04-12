@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 
 import ChatMessage from "@/components/ai/ChatMessage";
@@ -35,9 +35,68 @@ const SUGGESTED_PROMPTS = [
   "How diversified am I?",
 ];
 
+function formatTimestamp(timestamp: string) {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) {
+    return timestamp;
+  }
+
+  return date.toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export default function AIAssistantPage() {
   const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES);
   const [isLoading, setIsLoading] = useState(false);
+  const [isHydrating, setIsHydrating] = useState(true);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages, isLoading]);
+
+  useEffect(() => {
+    let isActive = true;
+
+    async function loadConversationHistory() {
+      try {
+        const history = await ai.getConversationHistory();
+        if (!isActive) {
+          return;
+        }
+
+        if (history.messages.length === 0) {
+          setMessages(INITIAL_MESSAGES);
+          return;
+        }
+
+        setMessages(
+          history.messages.map((message) => ({
+            id: message.id,
+            role: message.role,
+            content: message.content,
+            timestamp: formatTimestamp(message.created_at),
+          }))
+        );
+      } catch {
+        if (isActive) {
+          setMessages(INITIAL_MESSAGES);
+        }
+      } finally {
+        if (isActive) {
+          setIsHydrating(false);
+        }
+      }
+    }
+
+    void loadConversationHistory();
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
 
   async function handleSend(content: string) {
     const userMsg: Message = {
@@ -107,8 +166,8 @@ export default function AIAssistantPage() {
   }
 
   return (
-      <div className="flex flex-1 flex-col gap-3 sm:gap-3">
-        <FadeIn>
+    <div className="flex flex-1 flex-col gap-3 sm:gap-3">
+      <FadeIn>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-3">
           <div className="max-w-3xl">
             <div className="mb-2.5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/6 px-3 py-1 text-[11px] uppercase tracking-[0.18em] text-sky-100 backdrop-blur-xl">
@@ -123,16 +182,17 @@ export default function AIAssistantPage() {
         </div>
       </FadeIn>
 
-        <Card className="glass-panel-strong flex flex-1 flex-col overflow-hidden" glow>
-          <CardHeader className="border-b border-white/10 pb-3">
+      <Card className="glass-panel-strong flex h-125 flex-col overflow-hidden" glow>
+        <CardHeader className="border-b border-white/10 pb-3">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <CardTitle>Conversation</CardTitle>
             <Badge variant="info">Live context</Badge>
           </div>
         </CardHeader>
 
-        <CardContent className="flex flex-1 flex-col px-0 pb-0">
-          <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3 sm:px-4">
+        <CardContent className="flex min-h-0 flex-1 flex-col px-0 pb-0">
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-4">
+            <div className="flex flex-col gap-3">
             {messages.map((m) => (
               <ChatMessage
                 key={m.id}
@@ -148,14 +208,19 @@ export default function AIAssistantPage() {
                 <span className="animate-pulse delay-150">●</span>
               </div>
             )}
+            {isHydrating && !isLoading && (
+              <div className="text-sm text-slate-400">Loading conversation history...</div>
+            )}
+              <div ref={messagesEndRef} aria-hidden="true" />
+            </div>
           </div>
 
-          {messages.length <= 1 && (
+          {messages.length <= 1 && !isHydrating && (
             <div className="border-t border-white/10 px-4 py-3 sm:px-4">
               <p className="mb-2.5 text-xs uppercase tracking-[0.18em] text-slate-500">Suggested questions</p>
               <div className="flex flex-wrap gap-2">
                 {SUGGESTED_PROMPTS.map((p) => (
-                  <Button key={p} onClick={() => handleSend(p)} variant="secondary" size="xs">
+                  <Button key={p} onClick={() => handleSend(p)} variant="secondary" size="xs" disabled={isLoading}>
                     {p}
                   </Button>
                 ))}
@@ -164,7 +229,7 @@ export default function AIAssistantPage() {
           )}
 
           <div className="border-t border-white/10 p-3 sm:p-3">
-            <ChatInput onSend={handleSend} disabled={isLoading} />
+            <ChatInput onSend={handleSend} disabled={isLoading || isHydrating} />
           </div>
         </CardContent>
       </Card>

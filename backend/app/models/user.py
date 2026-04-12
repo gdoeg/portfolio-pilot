@@ -1,5 +1,5 @@
 
-from sqlalchemy import Column, String, DateTime
+from sqlalchemy import Column, Float, String
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import UUID
 from .base import Base, TimestampMixin, default_uuid
@@ -10,5 +10,6 @@ class User(Base, TimestampMixin):
     id = Column(UUID(as_uuid=True), primary_key=True, default=default_uuid, unique=True, nullable=False)
     email = Column(String, unique=True, nullable=False, index=True)
     password_hash = Column(String, nullable=False)
+    cash_balance = Column(Float, nullable=False, default=10000.0)
     portfolios = relationship("Portfolio", back_populates="user", cascade="all, delete-orphan")
     watchlists = relationship("Watchlist", back_populates="user", cascade="all, delete-orphan")

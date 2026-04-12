@@ -22,6 +22,8 @@ Every public call returns::
 """
 
 import logging
+import json
+import re
 from typing import Optional
 from groq import Groq
 
@@ -139,12 +141,41 @@ def _build_prompt(data: PortfolioInsightInput) -> str:
     return prompt
 
 
+def _build_portfolio_context(data: PortfolioInsightInput) -> str:
+    gl_sign = "+" if data.total_unrealized_gain_loss >= 0 else ""
+    daily_line = (
+        f"- Daily change: {data.daily_change_percent:+.2f}%\n"
+        if data.daily_change_percent is not None
+        else ""
+    )
+    holdings_lines = "".join(
+        f"- {h['symbol']}: {h['weight'] * 100:.1f}% of portfolio\n"
+        for h in data.top_holdings
+        if h.get("symbol") and h.get("weight") is not None
+    ) or "- (none provided)\n"
+    allocation_lines = "".join(
+        f"- {label}: {weight * 100:.1f}%\n"
+        for label, weight in data.allocation.items()
+    ) or "- (none provided)\n"
+
+    return (
+        "Portfolio data:\n"
+        f"- Total value: ${data.total_value:,.2f}\n"
+        f"- Unrealized gain/loss: {gl_sign}${data.total_unrealized_gain_loss:,.2f}\n"
+        f"{daily_line}"
+        "Top holdings:\n"
+        f"{holdings_lines}"
+        "Allocation:\n"
+        f"{allocation_lines}"
+    )
+
+
 # ---------------------------------------------------------------------------
 # Groq helper
 # ---------------------------------------------------------------------------
 
-def _call_groq(prompt: str) -> str:
-    """Send *prompt* to Groq chat completions and return the response text.
+def _call_groq(messages: list[dict[str, str]]) -> str:
+    """Send *messages* to Groq chat completions and return the response text.
 
     Raises an exception on any failure so the caller can trigger fallback.
     Requires ``GROQ_API_KEY`` to be set.
@@ -152,10 +183,7 @@ def _call_groq(prompt: str) -> str:
     client = Groq(api_key=settings.groq_api_key)
     response = client.chat.completions.create(
         model=settings.groq_model,
-        messages=[
-            {"role": "system", "content": "You are a helpful financial assistant."},
-            {"role": "user", "content": prompt},
-        ],
+        messages=messages,
         temperature=0.7,
     )
     return (response.choices[0].message.content or "").strip()
@@ -215,6 +243,11 @@ def _build_fallback_summary(data: PortfolioInsightInput) -> str:
 _BUY_KEYWORDS = {"buy", "purchase", "invest", "add", "pick", "recommend", "should i get"}
 _RISK_KEYWORDS = {"risk", "risky", "volatile", "volatility", "safe", "exposure", "danger"}
 _REBALANCE_KEYWORDS = {"rebalance", "diversif", "balanced", "allocation", "spread", "overweight", "underweight"}
+_TRADE_ACTION_PATTERN = re.compile(r"TRADE_ACTION:\s*(\{.*\})\s*$", re.DOTALL)
+_TRADE_REQUEST_PATTERNS = [
+    re.compile(r"\b(?P<action>buy|sell)\s+(?P<quantity>\d+)\s+(?:shares?\s+of\s+)?(?P<symbol>[A-Za-z]{1,10})\b", re.IGNORECASE),
+    re.compile(r"\b(?P<action>buy|sell)\s+(?P<symbol>[A-Za-z]{1,10})\s+(?P<quantity>\d+)\s+shares?\b", re.IGNORECASE),
+]
 
 
 def _detect_question_type(question: str) -> str:
@@ -227,6 +260,65 @@ def _detect_question_type(question: str) -> str:
     if any(k in q for k in _REBALANCE_KEYWORDS):
         return "rebalance"
     return "general"
+
+
+def _extract_explicit_trade_request(question: str) -> dict[str, str | int] | None:
+    for pattern in _TRADE_REQUEST_PATTERNS:
+        match = pattern.search(question.strip())
+        if not match:
+            continue
+
+        action = match.group("action").lower()
+        symbol = match.group("symbol").upper()
+        quantity = int(match.group("quantity"))
+        if quantity <= 0:
+            return None
+        return {"action": action, "symbol": symbol, "quantity": quantity}
+    return None
+
+
+def extract_trade_action(response_text: str) -> tuple[str, dict[str, str | int] | None]:
+    match = _TRADE_ACTION_PATTERN.search(response_text.strip())
+    if not match:
+        return response_text.strip(), None
+
+    try:
+        payload = json.loads(match.group(1))
+    except json.JSONDecodeError:
+        return response_text.strip(), None
+
+    action = str(payload.get("action", "")).lower().strip()
+    symbol = str(payload.get("symbol", "")).upper().strip()
+    quantity_raw = payload.get("quantity")
+
+    if action not in {"buy", "sell"} or not symbol:
+        return response_text.strip(), None
+
+    try:
+        quantity = int(quantity_raw)
+    except (TypeError, ValueError):
+        return response_text.strip(), None
+
+    if quantity <= 0:
+        return response_text.strip(), None
+
+    cleaned_response = _TRADE_ACTION_PATTERN.sub("", response_text).strip()
+    return cleaned_response, {"action": action, "symbol": symbol, "quantity": quantity}
+
+
+def _ensure_trade_action(question: str, response_text: str) -> str:
+    cleaned_response, trade_action = extract_trade_action(response_text)
+    if trade_action is not None:
+        return response_text
+
+    explicit_trade_request = _extract_explicit_trade_request(question)
+    if explicit_trade_request is None:
+        return response_text
+
+    return (
+        f"{cleaned_response}\n"
+        f"TRADE_ACTION: {json.dumps(explicit_trade_request, separators=(",", ":"))}"
+    ).strip()
 
 
 # ---------------------------------------------------------------------------
@@ -299,6 +391,58 @@ def _build_copilot_prompt(question: str, data: PortfolioInsightInput) -> str:
     return prompt
 
 
+def _build_copilot_messages(
+    question: str,
+    data: PortfolioInsightInput,
+    conversation_history: list[dict[str, str]] | None = None,
+) -> list[dict[str, str]]:
+    question_type = _detect_question_type(question)
+
+    if question_type == "buy":
+        guidance = (
+            "Focus on whether adding to any current holding or buying a new asset makes sense "
+            "given the current portfolio composition. Consider concentration risk and diversification."
+        )
+    elif question_type == "risk":
+        guidance = (
+            "Focus on the risk profile of the portfolio. Highlight concentrated positions above 30%, "
+            "exposure concentration, and diversification tradeoffs implied by the provided data."
+        )
+    elif question_type == "rebalance":
+        guidance = (
+            "Focus on whether the portfolio appears balanced. Call out any over-concentrated positions "
+            "or allocations and suggest where balance may be improved."
+        )
+    else:
+        guidance = "Answer the user's question using only the supplied portfolio data and prior conversation context."
+
+    messages: list[dict[str, str]] = [
+        {
+            "role": "system",
+            "content": (
+                "You are a knowledgeable investing copilot. "
+                f"{guidance} Keep your response under 5 sentences, stay contextual to the conversation, "
+                "avoid generic disclaimers, and do not invent figures. "
+                "If the user explicitly instructs you to execute a trade and clearly specifies buy or sell, "
+                "a stock symbol, and a whole-share quantity, append one final line in exactly this format: "
+                "TRADE_ACTION: {\"action\":\"buy\",\"symbol\":\"AAPL\",\"quantity\":10}. "
+                "Do not include TRADE_ACTION for analysis-only questions.\n\n"
+                f"{_build_portfolio_context(data)}"
+            ),
+        }
+    ]
+
+    for message in conversation_history or []:
+        role = message.get("role")
+        content = (message.get("content") or "").strip()
+        if role not in {"user", "assistant"} or not content:
+            continue
+        messages.append({"role": role, "content": content})
+
+    messages.append({"role": "user", "content": question.strip()})
+    return messages
+
+
 # ---------------------------------------------------------------------------
 # Copilot fallback (deterministic)
 # ---------------------------------------------------------------------------
@@ -317,24 +461,27 @@ def _build_copilot_fallback(question: str, data: PortfolioInsightInput) -> str:
     if question_type == "buy":
         if concentrated:
             symbols = " and ".join(concentrated)
-            return (
+            response = (
                 f"Your portfolio is currently valued at ${data.total_value:,.2f} with {performance} of {perf_str}. "
                 f"{symbols} already {'accounts' if len(concentrated) == 1 else 'account'} for over 30% of the portfolio, "
                 "which represents elevated concentration risk. Consider this before adding more to any single position."
             )
-        return (
+            return _ensure_trade_action(question, response)
+        response = (
             f"Your portfolio is currently valued at ${data.total_value:,.2f} with {performance} of {perf_str}. "
             "No single position exceeds 30%, so concentration risk appears manageable. "
             "Review your target allocation before making any new purchases."
         )
+        return _ensure_trade_action(question, response)
     if question_type == "risk":
         if concentrated:
             symbols = " and ".join(concentrated)
-            return (
+            response = (
                 f"Your portfolio shows elevated concentration risk: {symbols} "
                 f"{'exceeds' if len(concentrated) == 1 else 'each exceed'} 30% of the total value. "
                 f"Total portfolio value is ${data.total_value:,.2f} with unrealized {performance} of {perf_str}."
             )
+            return _ensure_trade_action(question, response)
         num_sectors = len(data.allocation)
         if num_sectors >= 5:
             risk_level = "broadly diversified"
@@ -342,22 +489,25 @@ def _build_copilot_fallback(question: str, data: PortfolioInsightInput) -> str:
             risk_level = "moderately diversified"
         else:
             risk_level = "concentrated"
-        return (
+        response = (
             f"Your portfolio appears {risk_level} with no single position above 30%. "
             f"Total value is ${data.total_value:,.2f} with unrealized {performance} of {perf_str}."
         )
+        return _ensure_trade_action(question, response)
     if question_type == "rebalance":
         if concentrated:
             symbols = " and ".join(concentrated)
-            return (
+            response = (
                 f"{symbols} {'exceeds' if len(concentrated) == 1 else 'each exceed'} 30% of your portfolio, "
                 "suggesting rebalancing may be worth considering to reduce concentration risk. "
                 f"Total value: ${data.total_value:,.2f}."
             )
-        return (
+            return _ensure_trade_action(question, response)
+        response = (
             f"No position exceeds 30% of your ${data.total_value:,.2f} portfolio. "
             "Allocation appears reasonably balanced based on the available data."
         )
+        return _ensure_trade_action(question, response)
     # general
     num_sectors = len(data.allocation)
     if num_sectors >= 5:
@@ -366,18 +516,23 @@ def _build_copilot_fallback(question: str, data: PortfolioInsightInput) -> str:
         diversification = "moderately diversified"
     else:
         diversification = "concentrated"
-    return (
+    response = (
         f"Your portfolio is currently valued at ${data.total_value:,.2f}, "
         f"reflecting {performance} of {perf_str}. "
         f"It appears {diversification} across {num_sectors} sector(s)."
     )
+    return _ensure_trade_action(question, response)
 
 
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
 
-def generate_copilot_response(question: str, data: PortfolioInsightInput) -> dict:
+def generate_copilot_response(
+    question: str,
+    data: PortfolioInsightInput,
+    conversation_history: list[dict[str, str]] | None = None,
+) -> dict:
     """Generate a question-aware investing copilot response.
 
     Parameters
@@ -399,13 +554,13 @@ def generate_copilot_response(question: str, data: PortfolioInsightInput) -> dic
     provider = "groq"
 
     try:
-        prompt = _build_copilot_prompt(question, data)
+        messages = _build_copilot_messages(question, data, conversation_history)
 
         if not settings.groq_api_key:
             raise ValueError("GROQ_API_KEY is not set.")
 
         logger.info("Calling Groq for copilot response (question_type=%s).", _detect_question_type(question))
-        response_text = _call_groq(prompt)
+        response_text = _ensure_trade_action(question, _call_groq(messages))
         return {"response": response_text, "provider": provider, "used_fallback": False}
     except Exception:  # noqa: BLE001
         logger.exception("Groq call failed; returning fallback copilot response.")
@@ -448,7 +603,12 @@ def generate_portfolio_insights(data: PortfolioInsightInput) -> dict:
             raise ValueError("GROQ_API_KEY is not set.")
 
         logger.info("Calling Groq for portfolio insights.")
-        summary = _call_groq(prompt)
+        summary = _call_groq(
+            [
+                {"role": "system", "content": "You are a helpful financial assistant."},
+                {"role": "user", "content": prompt},
+            ]
+        )
         return {"summary": summary, "provider": provider, "used_fallback": False}
     except Exception:  # noqa: BLE001
         logger.exception("Groq call failed; returning fallback summary.")

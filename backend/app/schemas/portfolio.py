@@ -1,6 +1,7 @@
 from pydantic import BaseModel, UUID4
 from typing import List, Optional
 from .base import TimestampSchema
+from .transaction import TransactionRead
 
 class PortfolioBase(BaseModel):
     name: str
@@ -12,8 +13,11 @@ class PortfolioRead(PortfolioBase, TimestampSchema):
     id: UUID4
     user_id: UUID4
 
+    class Config:
+        from_attributes = True
+
 class PortfolioWithTransactions(PortfolioRead):
-    transactions: List["TransactionRead"] = []
+    transactions: List[TransactionRead] = []
 
     class Config:
         from_attributes = True
