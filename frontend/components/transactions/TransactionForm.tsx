@@ -20,9 +20,10 @@ const selectClass = cn(
 interface TransactionFormProps {
   portfolios: Portfolio[];
   onSuccess: () => void;
+  isGuestMode?: boolean;
 }
 
-export default function TransactionForm({ portfolios, onSuccess }: TransactionFormProps) {
+export default function TransactionForm({ portfolios, onSuccess, isGuestMode = false }: TransactionFormProps) {
   const [portfolioId, setPortfolioId] = useState("");
   const [symbol, setSymbol] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -118,6 +119,16 @@ export default function TransactionForm({ portfolios, onSuccess }: TransactionFo
         <CardTitle className="text-lg md:text-xl 2xl:text-2xl">New Transaction</CardTitle>
       </CardHeader>
       <CardContent className="overflow-visible px-4 pb-4 md:px-6 md:pb-6 2xl:px-8 2xl:pb-8">
+        {isGuestMode ? (
+          <div className="flex flex-col items-center justify-center gap-3 py-6 text-center">
+            <p className="text-sm text-slate-400">
+              Trading is disabled in Guest Mode.
+            </p>
+            <p className="text-xs text-slate-500">
+              <a href="/login" className="text-sky-400 underline-offset-2 hover:underline">Sign in</a> to buy and sell stocks.
+            </p>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="space-y-3">
           {portfolios.length > 1 && (
             <select
@@ -211,6 +222,7 @@ export default function TransactionForm({ portfolios, onSuccess }: TransactionFo
             {isLoading ? "Submitting…" : "Submit Trade"}
           </Button>
         </form>
+        )}
       </CardContent>
     </Card>
   );

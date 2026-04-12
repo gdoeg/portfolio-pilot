@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import StatsCard from "@/components/dashboard/StatsCard";
 import PortfolioSummary from "@/components/dashboard/PortfolioSummary";
 import PortfolioHoldings from "@/components/dashboard/PortfolioHoldings";
@@ -11,6 +12,8 @@ import { DollarSign, Landmark, Trophy, Wallet } from "lucide-react";
 
 import { FadeIn, FadeInStagger } from "@/components/ui/motion";
 import { auth, portfolios, Portfolio, PortfolioPerformance, HoldingPerformance, UserProfile } from "@/lib/apiClient";
+import { MOCK_PORTFOLIO, MOCK_PORTFOLIO_PERFORMANCE, MOCK_USER_PROFILE } from "@/lib/mockData";
+import { useAuth } from "@/context/AuthContext";
 
 function fmtUsd(value: number | null): string {
   if (value === null) return "$—";
@@ -18,6 +21,9 @@ function fmtUsd(value: number | null): string {
 }
 
 export default function DashboardPage() {
+  const { token, user } = useAuth();
+  const isAuthenticated = Boolean(token || user);
+
   const [portfolioList, setPortfolioList] = useState<Portfolio[]>([]);
   const [performancesByPortfolioId, setPerformancesByPortfolioId] = useState<Record<string, PortfolioPerformance>>({});
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
@@ -33,10 +39,20 @@ export default function DashboardPage() {
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+
+    if (!isAuthenticated) {
+      // Use mock/demo data for guest users
+      setPortfolioList([MOCK_PORTFOLIO]);
+      setPerformancesByPortfolioId({ [MOCK_PORTFOLIO.id]: MOCK_PORTFOLIO_PERFORMANCE });
+      setCurrentUser(MOCK_USER_PROFILE);
+      setIsLoading(false);
+      return;
+    }
+
     try {
-      const [list, user] = await Promise.all([portfolios.list(), auth.me()]);
+      const [list, userData] = await Promise.all([portfolios.list(), auth.me()]);
       setPortfolioList(list);
-      setCurrentUser(user);
+      setCurrentUser(userData);
 
       if (list.length > 0) {
         const perfResults = await Promise.allSettled(
@@ -58,7 +74,7 @@ export default function DashboardPage() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [isAuthenticated]);
 
   useEffect(() => {
     fetchData();
@@ -148,6 +164,23 @@ export default function DashboardPage() {
         </div>
       </FadeIn>
 
+      {!isAuthenticated && (
+        <FadeIn>
+          <div className="flex flex-col gap-2 rounded-[22px] border border-amber-400/30 bg-amber-400/8 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <p className="text-sm text-amber-200">
+              <span className="font-semibold">Guest Mode</span> — You are viewing demo data.{" "}
+              Sign in to track your real portfolio.
+            </p>
+            <Link
+              href="/login"
+              className="shrink-0 rounded-full border border-amber-400/40 bg-amber-400/12 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-amber-100 transition hover:bg-amber-400/20"
+            >
+              Sign In
+            </Link>
+          </div>
+        </FadeIn>
+      )}
+
       {error && (
         <FadeIn>
           <p className="text-sm text-red-400">{error}</p>
@@ -165,7 +198,11 @@ export default function DashboardPage() {
       {/* Transaction form + portfolio summary side by side */}
       <div className="grid gap-3 sm:gap-3 lg:grid-cols-3 lg:gap-3 2xl:gap-5">
         <div className="h-full w-full lg:col-span-1">
-          <TransactionForm portfolios={portfolioList} onSuccess={handleTransactionSuccess} />
+          <TransactionForm
+            portfolios={portfolioList}
+            onSuccess={handleTransactionSuccess}
+            isGuestMode={!isAuthenticated}
+          />
         </div>
         <div className="h-full w-full lg:col-span-2">
           {isLoading ? (
@@ -177,6 +214,7 @@ export default function DashboardPage() {
               portfolios={summaryPortfolios}
               onCreate={handleCreatePortfolio}
               isCreating={isCreatingPortfolio}
+              isGuestMode={!isAuthenticated}
             />
           )}
         </div>

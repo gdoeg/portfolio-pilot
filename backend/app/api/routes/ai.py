@@ -18,7 +18,7 @@ from app.schemas.ai_conversation import ConversationHistoryResponse, MessageRead
 from app.schemas.portfolio import PortfolioPerformance
 from app.schemas.transaction import TransactionRead
 from app.services.portfolio import compute_portfolio_performance, get_or_create_default_portfolio, get_user_portfolios
-from app.services.ai import PortfolioInsightInput, extract_trade_action, generate_portfolio_insights, generate_copilot_response
+from app.services.ai import PortfolioInsightInput, extract_trade_action, generate_portfolio_insights, generate_copilot_response, generate_guest_copilot_response
 from app.services.market_data import MarketDataError
 from app.services.transactions import TradeExecutionError, execute_paper_trade, get_position_quantity
 from app.utils.security import get_current_user
@@ -212,9 +212,32 @@ def _get_trade_portfolio(
     return portfolios[0]
 
 
+class GuestCopilotRequest(BaseModel):
+    question: str = Field(..., min_length=1)
+
+
+class GuestCopilotResponse(BaseModel):
+    response: str
+
+
 # ---------------------------------------------------------------------------
 # Endpoint
 # ---------------------------------------------------------------------------
+
+@router.post(
+    "/guest-analyze",
+    response_model=GuestCopilotResponse,
+    summary="Ask the AI copilot a general question (no authentication required)",
+)
+def guest_analyze(payload: GuestCopilotRequest) -> GuestCopilotResponse:
+    """Answer a general financial or educational question without authentication.
+
+    Provides general stock market education and financial explanations.
+    Does not access portfolio data or provide personalized investment advice.
+    """
+    result = generate_guest_copilot_response(payload.question)
+    return GuestCopilotResponse(response=result["response"])
+
 
 @router.get(
     "/conversation",

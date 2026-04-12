@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Sparkles } from "lucide-react";
 
 import ChatMessage from "@/components/ai/ChatMessage";
@@ -10,6 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { FadeIn } from "@/components/ui/motion";
 import { ai, portfolios } from "@/lib/apiClient";
+import { useAuth } from "@/context/AuthContext";
 
 interface Message {
   id: string;
@@ -28,11 +30,28 @@ const INITIAL_MESSAGES: Message[] = [
   },
 ];
 
+const GUEST_INITIAL_MESSAGES: Message[] = [
+  {
+    id: "0",
+    role: "assistant",
+    content:
+      "Hi! I'm your AI investing copilot in Guest Mode. I can answer general questions about investing, explain financial concepts, and discuss the stock market. Sign in to unlock portfolio analysis and personalized insights.",
+    timestamp: "now",
+  },
+];
+
 const SUGGESTED_PROMPTS = [
   "Analyze my portfolio",
   "What's my risk level?",
   "Should I buy more tech stocks?",
   "How diversified am I?",
+];
+
+const GUEST_SUGGESTED_PROMPTS = [
+  "What is RSI?",
+  "How does dollar-cost averaging work?",
+  "What's the difference between stocks and ETFs?",
+  "Explain P/E ratio",
 ];
 
 function formatTimestamp(timestamp: string) {
@@ -48,9 +67,14 @@ function formatTimestamp(timestamp: string) {
 }
 
 export default function AIAssistantPage() {
-  const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES);
+  const { token, user } = useAuth();
+  const isAuthenticated = Boolean(token || user);
+
+  const [messages, setMessages] = useState<Message[]>(
+    isAuthenticated ? INITIAL_MESSAGES : GUEST_INITIAL_MESSAGES
+  );
   const [isLoading, setIsLoading] = useState(false);
-  const [isHydrating, setIsHydrating] = useState(true);
+  const [isHydrating, setIsHydrating] = useState(isAuthenticated);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -58,6 +82,10 @@ export default function AIAssistantPage() {
   }, [messages, isLoading]);
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      return;
+    }
+
     let isActive = true;
 
     async function loadConversationHistory() {
@@ -96,7 +124,7 @@ export default function AIAssistantPage() {
     return () => {
       isActive = false;
     };
-  }, []);
+  }, [isAuthenticated]);
 
   async function handleSend(content: string) {
     const userMsg: Message = {
@@ -109,44 +137,54 @@ export default function AIAssistantPage() {
     setIsLoading(true);
 
     try {
-      // Fetch portfolio list, then get performance for the first portfolio
-      const portfolioList = await portfolios.list();
-      let portfolioPayload = {
-        total_value: 0,
-        total_unrealized_gain_loss: 0,
-        daily_change_percent: null as number | null,
-        top_holdings: [] as { symbol: string; weight: number }[],
-        allocation: {} as Record<string, number>,
-      };
+      let responseContent: string;
 
-      if (portfolioList.length > 0) {
-        const perf = await portfolios.getPerformance(portfolioList[0].id);
-        const totalValue = perf.totals.total_current_value ?? perf.totals.total_invested;
-        const holdings = perf.holdings.filter((h) => h.current_value !== null);
-        const topHoldings = holdings
-          .map((h) => ({
-            symbol: h.symbol,
-            weight: totalValue > 0 ? (h.current_value ?? 0) / totalValue : 0,
-          }))
-          .slice(0, 5);
-        const allocation = Object.fromEntries(
-          holdings.map((h) => [h.symbol, totalValue > 0 ? (h.current_value ?? 0) / totalValue : 0])
-        );
-
-        portfolioPayload = {
-          total_value: totalValue,
-          total_unrealized_gain_loss: perf.totals.total_unrealized_gain_loss ?? 0,
-          daily_change_percent: null,
-          top_holdings: topHoldings,
-          allocation,
+      if (!isAuthenticated) {
+        // Guest mode: use the unauthenticated guest AI endpoint
+        const result = await ai.analyzeGuest(content);
+        responseContent = result.response;
+      } else {
+        // Authenticated mode: fetch portfolio list, then get performance for the first portfolio
+        const portfolioList = await portfolios.list();
+        let portfolioPayload = {
+          total_value: 0,
+          total_unrealized_gain_loss: 0,
+          daily_change_percent: null as number | null,
+          top_holdings: [] as { symbol: string; weight: number }[],
+          allocation: {} as Record<string, number>,
         };
+
+        if (portfolioList.length > 0) {
+          const perf = await portfolios.getPerformance(portfolioList[0].id);
+          const totalValue = perf.totals.total_current_value ?? perf.totals.total_invested;
+          const holdings = perf.holdings.filter((h) => h.current_value !== null);
+          const topHoldings = holdings
+            .map((h) => ({
+              symbol: h.symbol,
+              weight: totalValue > 0 ? (h.current_value ?? 0) / totalValue : 0,
+            }))
+            .slice(0, 5);
+          const allocation = Object.fromEntries(
+            holdings.map((h) => [h.symbol, totalValue > 0 ? (h.current_value ?? 0) / totalValue : 0])
+          );
+
+          portfolioPayload = {
+            total_value: totalValue,
+            total_unrealized_gain_loss: perf.totals.total_unrealized_gain_loss ?? 0,
+            daily_change_percent: null,
+            top_holdings: topHoldings,
+            allocation,
+          };
+        }
+
+        const result = await ai.analyze({ question: content, portfolio: portfolioPayload });
+        responseContent = result.response;
       }
 
-      const result = await ai.analyze({ question: content, portfolio: portfolioPayload });
       const assistantMsg: Message = {
         id: crypto.randomUUID(),
         role: "assistant",
-        content: result.response,
+        content: responseContent,
         timestamp: new Date().toLocaleTimeString(),
       };
       setMessages((prev) => [...prev, assistantMsg]);
@@ -165,6 +203,8 @@ export default function AIAssistantPage() {
     }
   }
 
+  const suggestedPrompts = isAuthenticated ? SUGGESTED_PROMPTS : GUEST_SUGGESTED_PROMPTS;
+
   return (
     <div className="flex flex-1 flex-col gap-3 sm:gap-3">
       <FadeIn>
@@ -176,17 +216,38 @@ export default function AIAssistantPage() {
             </div>
             <h1 className="text-2xl font-semibold text-white sm:text-2xl lg:text-2xl">AI Assistant</h1>
             <p className="mt-2 text-base leading-5 text-slate-400 sm:text-base">
-              Ask portfolio questions in plain English and get fast, grounded guidance.
+              {isAuthenticated
+                ? "Ask portfolio questions in plain English and get fast, grounded guidance."
+                : "Ask general investing questions. Sign in for portfolio-aware insights."}
             </p>
           </div>
         </div>
       </FadeIn>
 
+      {!isAuthenticated && (
+        <FadeIn>
+          <div className="flex flex-col gap-2 rounded-[22px] border border-amber-400/30 bg-amber-400/8 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <p className="text-sm text-amber-200">
+              <span className="font-semibold">Guest Mode</span> — General financial education only.{" "}
+              Sign in for personalized portfolio insights and trading features.
+            </p>
+            <Link
+              href="/login"
+              className="shrink-0 rounded-full border border-amber-400/40 bg-amber-400/12 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-amber-100 transition hover:bg-amber-400/20"
+            >
+              Sign In
+            </Link>
+          </div>
+        </FadeIn>
+      )}
+
       <Card className="glass-panel-strong flex h-125 flex-col overflow-hidden" glow>
         <CardHeader className="border-b border-white/10 pb-3">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <CardTitle>Conversation</CardTitle>
-            <Badge variant="info">Live context</Badge>
+            <Badge variant={isAuthenticated ? "info" : "warning"}>
+              {isAuthenticated ? "Live context" : "Guest mode"}
+            </Badge>
           </div>
         </CardHeader>
 
@@ -219,7 +280,7 @@ export default function AIAssistantPage() {
             <div className="border-t border-white/10 px-4 py-3 sm:px-4">
               <p className="mb-2.5 text-xs uppercase tracking-[0.18em] text-slate-500">Suggested questions</p>
               <div className="flex flex-wrap gap-2">
-                {SUGGESTED_PROMPTS.map((p) => (
+                {suggestedPrompts.map((p) => (
                   <Button key={p} onClick={() => handleSend(p)} variant="secondary" size="xs" disabled={isLoading}>
                     {p}
                   </Button>

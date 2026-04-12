@@ -15,6 +15,7 @@ interface PortfolioSummaryProps {
   portfolios: Portfolio[];
   onCreate?: () => void | Promise<void>;
   isCreating?: boolean;
+  isGuestMode?: boolean;
 }
 
 // TODO: Fetch real portfolio data via API client
@@ -28,12 +29,19 @@ export default function PortfolioSummary({
   portfolios = PLACEHOLDER_PORTFOLIOS,
   onCreate,
   isCreating = false,
+  isGuestMode = false,
 }: Partial<PortfolioSummaryProps>) {
   return (
     <Card glow className="h-full w-full">
       <CardHeader className="flex-row items-center justify-between gap-3 px-4 pt-4 md:px-6 md:pt-6 2xl:px-8 2xl:pt-8">
         <CardTitle className="text-lg md:text-xl 2xl:text-2xl">My Portfolios</CardTitle>
-        <Button variant="secondary" size="sm" onClick={onCreate} disabled={isCreating}>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={onCreate}
+          disabled={isCreating || isGuestMode}
+          title={isGuestMode ? "Sign in to create portfolios" : undefined}
+        >
           {isCreating ? "Creating..." : "+ New"}
         </Button>
       </CardHeader>
