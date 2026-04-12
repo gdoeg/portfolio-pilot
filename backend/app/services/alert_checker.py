@@ -27,7 +27,7 @@ def _check_alerts() -> None:
         if not pending:
             return
 
-        # Gather unique symbols to minimise API calls.
+        # Gather unique symbols to minimize API calls.
         symbols = {alert.symbol for alert in pending}
         prices: dict[str, float | None] = {}
         for symbol in symbols:

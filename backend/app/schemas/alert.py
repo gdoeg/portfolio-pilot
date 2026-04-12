@@ -1,5 +1,7 @@
-from pydantic import BaseModel, UUID4, Field
 from typing import Literal
+
+from pydantic import BaseModel, UUID4, Field
+
 from .base import TimestampSchema
 
 
