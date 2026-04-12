@@ -14,6 +14,7 @@ function getErrorMessage(error: unknown, fallback: string): string {
 
 export default function MarketPage() {
   const [watchlist, setWatchlist] = useState<string[]>([]);
+  const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
   const [isWatchlistLoading, setIsWatchlistLoading] = useState(true);
   const [watchlistError, setWatchlistError] = useState<string | null>(null);
 
@@ -70,7 +71,12 @@ export default function MarketPage() {
       <div className="grid gap-4 lg:grid-cols-3 lg:gap-5 2xl:gap-6">
         {/* Main content: search + result */}
         <div className="lg:col-span-2">
-          <StockSearch onAddToWatchlist={handleAddToWatchlist} watchedSymbols={watchlist} />
+          <StockSearch
+            onAddToWatchlist={handleAddToWatchlist}
+            watchedSymbols={watchlist}
+            selectedSymbol={selectedSymbol}
+            onSelectedSymbolChange={setSelectedSymbol}
+          />
         </div>
 
         {/* Watchlist sidebar */}
@@ -78,6 +84,8 @@ export default function MarketPage() {
           <WatchlistSidebar
             watchlist={watchlist}
             onRemove={handleRemoveFromWatchlist}
+            onSelectSymbol={setSelectedSymbol}
+            activeSymbol={selectedSymbol}
             isLoading={isWatchlistLoading}
             error={watchlistError}
           />

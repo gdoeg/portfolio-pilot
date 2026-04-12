@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Search } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
@@ -14,6 +14,8 @@ import StockLineChart from "@/components/charts/StockLineChart";
 interface StockSearchProps {
   onAddToWatchlist: (quote: StockQuote) => Promise<void> | void;
   watchedSymbols: string[];
+  selectedSymbol?: string | null;
+  onSelectedSymbolChange?: (symbol: string | null) => void;
 }
 
 function fmtUsd(value: number): string {
@@ -24,7 +26,12 @@ function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-export default function StockSearch({ onAddToWatchlist, watchedSymbols }: StockSearchProps) {
+export default function StockSearch({
+  onAddToWatchlist,
+  watchedSymbols,
+  selectedSymbol: externallySelectedSymbol = null,
+  onSelectedSymbolChange,
+}: StockSearchProps) {
   const [query, setQuery] = useState("");
   const [quote, setQuote] = useState<StockQuote | null>(null);
   const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
@@ -39,7 +46,7 @@ export default function StockSearch({ onAddToWatchlist, watchedSymbols }: StockS
 
   const { searchResults, isSearching, searchError } = useStockSymbolSearch(query, selectedSymbol);
 
-  async function loadQuote(symbol: string) {
+  const loadQuote = useCallback(async (symbol: string) => {
     setIsFetchingQuote(true);
     setQuoteError(null);
     setAddError(null);
@@ -53,9 +60,9 @@ export default function StockSearch({ onAddToWatchlist, watchedSymbols }: StockS
     } finally {
       setIsFetchingQuote(false);
     }
-  }
+  }, []);
 
-  async function loadHistory(symbol: string) {
+  const loadHistory = useCallback(async (symbol: string) => {
     setIsLoadingHistory(true);
     setHistoryError(null);
     setHistoricalData(null);
@@ -68,7 +75,33 @@ export default function StockSearch({ onAddToWatchlist, watchedSymbols }: StockS
     } finally {
       setIsLoadingHistory(false);
     }
-  }
+  }, []);
+
+  const selectSymbol = useCallback(async (
+    symbol: string,
+    result: StockSearchResult | null,
+    notifyParent = true,
+  ) => {
+    setSelectedResult(result);
+    setSelectedSymbol(symbol);
+    setQuery(symbol);
+    setAddError(null);
+
+    if (notifyParent) {
+      onSelectedSymbolChange?.(symbol);
+    }
+
+    void loadHistory(symbol);
+    await loadQuote(symbol);
+  }, [loadHistory, loadQuote, onSelectedSymbolChange]);
+
+  useEffect(() => {
+    if (!externallySelectedSymbol || externallySelectedSymbol === selectedSymbol) {
+      return;
+    }
+
+    void selectSymbol(externallySelectedSymbol, null, false);
+  }, [externallySelectedSymbol, selectedSymbol, selectSymbol]);
 
   function handleSearchQueryChange(value: string) {
     setSelectedSymbol(null);
@@ -79,17 +112,11 @@ export default function StockSearch({ onAddToWatchlist, watchedSymbols }: StockS
     setQuoteError(null);
     setHistoryError(null);
     setAddError(null);
+    onSelectedSymbolChange?.(null);
   }
 
   async function handleSelectResult(result: StockSearchResult) {
-    setSelectedResult(result);
-    setSelectedSymbol(result.symbol);
-    setQuery(result.symbol);
-    setAddError(null);
-
-    // Fetch quote and history in parallel
-    void loadHistory(result.symbol);
-    await loadQuote(result.symbol);
+    await selectSymbol(result.symbol, result);
   }
 
   async function handleAdd() {

@@ -17,6 +17,8 @@ interface WatchlistEntry {
 interface WatchlistSidebarProps {
   watchlist: string[];
   onRemove: (symbol: string) => Promise<void> | void;
+  onSelectSymbol?: (symbol: string) => void;
+  activeSymbol?: string | null;
   isLoading?: boolean;
   error?: string | null;
 }
@@ -26,7 +28,14 @@ function fmtUsd(value: number | null): string {
   return value.toLocaleString("en-US", { style: "currency", currency: "USD" });
 }
 
-export default function WatchlistSidebar({ watchlist, onRemove, isLoading = false, error = null }: WatchlistSidebarProps) {
+export default function WatchlistSidebar({
+  watchlist,
+  onRemove,
+  onSelectSymbol,
+  activeSymbol = null,
+  isLoading = false,
+  error = null,
+}: WatchlistSidebarProps) {
   const [entries, setEntries] = useState<WatchlistEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
@@ -109,26 +118,37 @@ export default function WatchlistSidebar({ watchlist, onRemove, isLoading = fals
               <ul className="space-y-2">
               {entries.map((entry) => {
                 const changePositive = entry.change !== null && entry.change >= 0;
+                const isActive = activeSymbol === entry.symbol;
                 return (
                   <li
                     key={entry.symbol}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/4 px-4 py-3"
+                    className={`flex items-center gap-3 rounded-2xl border px-2 py-2 transition ${
+                      isActive
+                        ? "border-sky-300/50 bg-sky-400/10"
+                        : "border-white/10 bg-white/4"
+                    }`}
                   >
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-white">{entry.symbol}</p>
-                      {entry.change !== null && (
-                        <p className={`text-xs font-medium ${changePositive ? "text-emerald-400" : "text-red-400"}`}>
-                          {changePositive ? "▲" : "▼"} {fmtUsd(Math.abs(entry.change ?? 0))}
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onSelectSymbol?.(entry.symbol)}
+                      className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-xl px-2 py-1 text-left outline-none transition hover:bg-white/6 focus-visible:ring-2 focus-visible:ring-sky-300/60"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-white">{entry.symbol}</p>
+                        {entry.change !== null && (
+                          <p className={`text-xs font-medium ${changePositive ? "text-emerald-400" : "text-red-400"}`}>
+                            {changePositive ? "▲" : "▼"} {fmtUsd(Math.abs(entry.change ?? 0))}
+                          </p>
+                        )}
+                      </div>
                       <span className="text-sm font-medium text-white">{fmtUsd(entry.price)}</span>
+                    </button>
+                    <div className="flex shrink-0 items-center gap-2">
                       <Button
                         variant="ghost"
                         size="icon-sm"
                         aria-label={`Remove ${entry.symbol}`}
-                          onClick={() => void onRemove(entry.symbol)}
+                        onClick={() => void onRemove(entry.symbol)}
                         className="text-slate-500 hover:text-red-400"
                       >
                         <Trash2 className="size-3.5" />
