@@ -36,7 +36,7 @@ export default function ChatMessage({ role, content, timestamp }: ChatMessagePro
             : "border border-white/10 bg-white/6 text-slate-200"
         }`}
       >
-        <p>{content}</p>
+        <p className="whitespace-pre-wrap">{content}</p>
         {timestamp && (
           <p className="mt-1.5 text-right text-[11px] uppercase tracking-[0.18em] text-slate-500">{timestamp}</p>
         )}

@@ -12,6 +12,7 @@ TODO: Use batch/bulk endpoints when Alpha Vantage introduces them for better sca
 
 import logging
 import threading
+import time
 from typing import Optional
 
 import requests
@@ -37,7 +38,7 @@ class MissingAPIKeyError(MarketDataError):
 
 class RateLimitError(MarketDataError):
     def __init__(self):
-        super().__init__("Alpha Vantage rate limit exceeded. Please try again shortly.", status_code=429)
+        super().__init__("Rate limit exceeded. Please try again shortly.", status_code=429)
 
 
 class InvalidAPIKeyError(MarketDataError):
@@ -54,6 +55,10 @@ class SymbolNotFoundError(MarketDataError):
 # shared, expiring cache (e.g. Redis) — see TODO above.
 _price_cache: dict[str, dict] = {}
 _cache_lock = threading.Lock()
+
+SEARCH_CACHE_TTL_SECONDS = 300
+_search_cache: dict[str, dict] = {}
+_search_cache_lock = threading.Lock()
 
 # Per-symbol locks prevent multiple concurrent threads from issuing duplicate
 # Alpha Vantage calls for the same symbol before the first response is cached.
@@ -76,6 +81,38 @@ def _get_api_key() -> str:
     return api_key
 
 
+def _mask_api_key(api_key: str) -> str:
+    if len(api_key) <= 8:
+        return "***"
+    return f"{api_key[:4]}...{api_key[-4:]}"
+
+
+def _is_rate_limit_message(message: str) -> bool:
+    normalized_message = message.lower()
+    return any(
+        phrase in normalized_message
+        for phrase in (
+            "rate limit",
+            "requests per minute",
+            "requests per day",
+            "premium plans",
+            "premium plan",
+        )
+    )
+
+
+def _is_invalid_api_key_message(message: str) -> bool:
+    normalized_message = message.lower()
+    return any(
+        phrase in normalized_message
+        for phrase in (
+            "invalid api key",
+            "api key is invalid",
+            "apikey is invalid",
+        )
+    )
+
+
 def _raise_for_provider_errors(data: dict) -> None:
     note = data.get("Note")
     if isinstance(note, str) and note.strip():
@@ -83,22 +120,59 @@ def _raise_for_provider_errors(data: dict) -> None:
 
     info = data.get("Information")
     if isinstance(info, str) and info.strip():
-        if "api key" in info.lower() or "apikey" in info.lower():
+        if _is_rate_limit_message(info):
+            raise RateLimitError()
+        if _is_invalid_api_key_message(info):
             raise InvalidAPIKeyError()
         raise MarketDataError(info)
 
     error_message = data.get("Error Message")
     if isinstance(error_message, str) and error_message.strip():
-        if "api key" in error_message.lower() or "apikey" in error_message.lower():
+        if _is_invalid_api_key_message(error_message):
             raise InvalidAPIKeyError()
+        raise MarketDataError(error_message)
+
+
+def _get_cached_search_results(query: str) -> Optional[list[dict]]:
+    now = time.monotonic()
+    with _search_cache_lock:
+        cached_entry = _search_cache.get(query)
+        if not cached_entry:
+            return None
+
+        if now - cached_entry["created_at"] >= SEARCH_CACHE_TTL_SECONDS:
+            _search_cache.pop(query, None)
+            return None
+
+        logger.debug("Search cache hit for query %s", query)
+        return list(cached_entry["results"])
+
+
+def _set_cached_search_results(query: str, results: list[dict]) -> None:
+    with _search_cache_lock:
+        _search_cache[query] = {
+            "created_at": time.monotonic(),
+            "results": list(results),
+        }
 
 
 def _fetch_alpha_vantage(function_name: str, **params) -> dict:
+    api_key = _get_api_key()
     request_params = {
         "function": function_name,
-        "apikey": _get_api_key(),
+        "apikey": api_key,
         **params,
     }
+    safe_request_params = {
+        **params,
+        "apikey": _mask_api_key(api_key),
+    }
+
+    logger.debug(
+        "Calling Alpha Vantage url=%s params=%s",
+        ALPHA_VANTAGE_BASE_URL,
+        {"function": function_name, **safe_request_params},
+    )
 
     try:
         response = requests.get(ALPHA_VANTAGE_BASE_URL, params=request_params, timeout=10)
@@ -111,7 +185,18 @@ def _fetch_alpha_vantage(function_name: str, **params) -> dict:
         logger.error("Invalid JSON received from Alpha Vantage: %s", exc)
         raise MarketDataError("Alpha Vantage returned an invalid response.") from exc
 
-    _raise_for_provider_errors(data)
+    try:
+        _raise_for_provider_errors(data)
+    except MarketDataError as exc:
+        logger.warning(
+            "Alpha Vantage provider error function=%s params=%s response=%s detail=%s",
+            function_name,
+            safe_request_params,
+            data,
+            exc.detail,
+        )
+        raise
+
     return data
 
 
@@ -141,6 +226,11 @@ def search_stock_matches(query: str) -> list[dict]:
     if not normalized_query:
         return []
 
+    cache_key = normalized_query.upper()
+    cached_results = _get_cached_search_results(cache_key)
+    if cached_results is not None:
+        return cached_results
+
     data = _fetch_alpha_vantage("SYMBOL_SEARCH", keywords=normalized_query)
     best_matches = data.get("bestMatches", [])
     if not isinstance(best_matches, list):
@@ -160,6 +250,7 @@ def search_stock_matches(query: str) -> list[dict]:
 
         results.append({"symbol": symbol, "name": name, "region": region})
 
+    _set_cached_search_results(cache_key, results)
     return results
 
 
@@ -227,3 +318,5 @@ def clear_price_cache() -> None:
         _price_cache.clear()
     with _symbol_locks_guard:
         _symbol_locks.clear()
+    with _search_cache_lock:
+        _search_cache.clear()

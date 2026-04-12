@@ -88,9 +88,9 @@ export default function TransactionForm({ portfolios, onSuccess }: TransactionFo
       portfolio_id: effectivePortfolioId,
       symbol: symbol.toUpperCase().trim(),
       transaction_type: txType,
-      shares: parseFloat(shares),
-      price_per_share: parseFloat(price),
-      transaction_date: new Date().toISOString().split("T")[0],
+      quantity: Number(shares),
+      price_per_share: price ? parseFloat(price) : undefined,
+      transaction_date: new Date().toISOString(),
     };
 
     try {
@@ -167,8 +167,8 @@ export default function TransactionForm({ portfolios, onSuccess }: TransactionFo
               placeholder="Shares"
               value={shares}
               onChange={(e) => setShares(e.target.value)}
-              min="0.0001"
-              step="any"
+              min="1"
+              step="1"
               required
               disabled={isLoading}
             />

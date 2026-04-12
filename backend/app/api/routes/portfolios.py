@@ -14,7 +14,12 @@ from uuid import UUID
 from app.core.database import get_db
 from app.models.portfolio import Portfolio
 from app.schemas.portfolio import PortfolioCreate, PortfolioRead, PortfolioPerformance
-from app.services.portfolio import compute_portfolio_performance
+from app.services.portfolio import (
+    compute_portfolio_performance,
+    create_user_portfolio,
+    get_or_create_default_portfolio,
+    get_user_portfolios,
+)
 from app.utils.security import get_current_user
 
 router = APIRouter()
@@ -26,11 +31,11 @@ def list_portfolios(
     current_user=Depends(get_current_user),
 ):
     """Return all portfolios owned by the authenticated user."""
-    return (
-        db.query(Portfolio)
-        .filter(Portfolio.user_id == current_user.id)
-        .all()
-    )
+    portfolios = get_user_portfolios(db, current_user.id)
+    if portfolios:
+        return portfolios
+
+    return [get_or_create_default_portfolio(db, current_user.id)]
 
 
 @router.post("/", response_model=PortfolioRead, status_code=status.HTTP_201_CREATED)
@@ -40,11 +45,7 @@ def create_portfolio(
     current_user=Depends(get_current_user),
 ):
     """Create a new portfolio for the authenticated user."""
-    portfolio = Portfolio(name=payload.name, user_id=current_user.id)
-    db.add(portfolio)
-    db.commit()
-    db.refresh(portfolio)
-    return portfolio
+    return create_user_portfolio(db, current_user.id, payload.name)
 
 
 @router.get("/{portfolio_id}/performance", response_model=PortfolioPerformance)

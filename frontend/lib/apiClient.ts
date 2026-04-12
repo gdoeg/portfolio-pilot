@@ -32,6 +32,20 @@ interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean>;
 }
 
+export class ApiError extends Error {
+  status: number;
+  detail: string;
+  path: string;
+
+  constructor(status: number, path: string, detail: string) {
+    super(`API error ${status} on ${path}: ${detail}`);
+    this.name = "ApiError";
+    this.status = status;
+    this.detail = detail;
+    this.path = path;
+  }
+}
+
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { params, ...init } = options;
 
@@ -74,9 +88,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       }
     }
 
-    throw new Error(
-      `API error ${response.status} on ${path}: ${detail}`
-    );
+    throw new ApiError(response.status, path, detail);
   }
 
   // Handle 204 No Content
@@ -101,6 +113,12 @@ export interface RegisterPayload {
   password: string;
 }
 
+export interface UserProfile {
+  id: string;
+  email: string;
+  cash_balance: number;
+}
+
 export const auth = {
   /**
    * POST /api/auth/login
@@ -118,10 +136,13 @@ export const auth = {
 
   /** POST /api/auth/register */
   register: (payload: RegisterPayload) =>
-    request<{ id: string; email: string }>("/auth/register", {
+    request<UserProfile>("/auth/register", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  /** GET /api/auth/me */
+  me: () => request<UserProfile>("/auth/me"),
 };
 
 // ---------------------------------------------------------------------------
@@ -187,6 +208,36 @@ export interface AiInsightResponse {
   used_fallback: boolean;
 }
 
+export interface AiAnalyzeRequest {
+  question: string;
+  portfolio: {
+    total_value: number;
+    total_unrealized_gain_loss: number;
+    daily_change_percent?: number | null;
+    top_holdings: { symbol: string; weight: number }[];
+    allocation: Record<string, number>;
+  };
+}
+
+export interface AiAnalyzeResponse {
+  response: string;
+  trade_confirmation?: string | null;
+  trade?: TransactionExecutionResponse | null;
+}
+
+export interface AiConversationMessage {
+  id: string;
+  conversation_id: string;
+  role: "user" | "assistant";
+  content: string;
+  created_at: string;
+}
+
+export interface AiConversationHistoryResponse {
+  conversation_id: string | null;
+  messages: AiConversationMessage[];
+}
+
 export const ai = {
   /** POST /api/ai/insights */
   getInsights: (payload: AiInsightRequest) =>
@@ -194,6 +245,16 @@ export const ai = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  /** POST /api/ai/analyze */
+  analyze: (payload: AiAnalyzeRequest) =>
+    request<AiAnalyzeResponse>("/ai/analyze", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  /** GET /api/ai/conversation */
+  getConversationHistory: () => request<AiConversationHistoryResponse>("/ai/conversation"),
 };
 
 // ---------------------------------------------------------------------------
@@ -204,15 +265,35 @@ export interface TransactionCreate {
   portfolio_id: string;
   symbol: string;
   transaction_type: "buy" | "sell";
-  shares: number;
+  quantity: number;
+  price_per_share?: number;
+  transaction_date?: string;
+}
+
+export interface TransactionRead {
+  id: string;
+  portfolio_id: string;
+  symbol: string;
+  transaction_type: "buy" | "sell";
+  quantity: number;
   price_per_share: number;
   transaction_date: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TransactionExecutionResponse {
+  portfolio_id?: string;
+  portfolio_name?: string;
+  transaction: TransactionRead;
+  cash_balance: number;
+  portfolio_performance: PortfolioPerformance;
 }
 
 export const transactions = {
   /** POST /api/transactions */
   create: (payload: TransactionCreate) =>
-    request<TransactionCreate>("/transactions/", {
+    request<TransactionExecutionResponse>("/transactions/", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
@@ -240,8 +321,9 @@ export interface WatchlistItem {
 
 export const stocks = {
   /** GET /api/stocks/search?q=... */
-  search: (query: string) =>
+  search: (query: string, init?: Pick<RequestInit, "signal">) =>
     request<StockSearchResult[]>("/stocks/search", {
+      ...init,
       params: { q: query },
     }),
 

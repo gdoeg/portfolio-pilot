@@ -13,6 +13,8 @@ interface Portfolio {
 
 interface PortfolioSummaryProps {
   portfolios: Portfolio[];
+  onCreate?: () => void | Promise<void>;
+  isCreating?: boolean;
 }
 
 // TODO: Fetch real portfolio data via API client
@@ -24,12 +26,16 @@ const PLACEHOLDER_PORTFOLIOS: Portfolio[] = [
 
 export default function PortfolioSummary({
   portfolios = PLACEHOLDER_PORTFOLIOS,
+  onCreate,
+  isCreating = false,
 }: Partial<PortfolioSummaryProps>) {
   return (
     <Card glow className="h-full w-full">
       <CardHeader className="flex-row items-center justify-between gap-3 px-4 pt-4 md:px-6 md:pt-6 2xl:px-8 2xl:pt-8">
         <CardTitle className="text-lg md:text-xl 2xl:text-2xl">My Portfolios</CardTitle>
-        <Button variant="secondary" size="sm">+ New</Button>
+        <Button variant="secondary" size="sm" onClick={onCreate} disabled={isCreating}>
+          {isCreating ? "Creating..." : "+ New"}
+        </Button>
       </CardHeader>
 
       <CardContent className="space-y-3 px-4 pb-4 md:space-y-4 md:px-6 md:pb-6 2xl:px-8 2xl:pb-8">
@@ -53,6 +59,12 @@ export default function PortfolioSummary({
             </div>
           </Link>
         ))}
+
+        {portfolios.length === 0 && (
+          <div className="rounded-[22px] border border-dashed border-white/10 bg-white/3 px-4 py-6 text-center text-sm text-slate-400">
+            No portfolios yet. Create one to start tracking trades.
+          </div>
+        )}
       </CardContent>
     </Card>
   );

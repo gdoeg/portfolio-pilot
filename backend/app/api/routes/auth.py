@@ -26,3 +26,9 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
 def protected_route(current_user=Depends(get_current_user)):
     """Example protected route."""
     return {"message": f"Hello, {current_user.email}! This is a protected route."}
+
+
+@router.get("/me", response_model=UserOut)
+def get_me(current_user=Depends(get_current_user)):
+    """Return the authenticated user's profile."""
+    return current_user

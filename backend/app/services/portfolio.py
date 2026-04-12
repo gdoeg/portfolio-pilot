@@ -11,10 +11,53 @@ from typing import Optional
 from uuid import UUID
 from sqlalchemy.orm import Session
 
+from app.models.portfolio import Portfolio
 from app.models.transaction import Transaction, TransactionType
 from app.services.market_data import get_stock_price
 
 logger = logging.getLogger(__name__)
+DEFAULT_PORTFOLIO_NAME = "My Portfolio"
+
+
+def get_user_portfolios(db: Session, user_id: UUID) -> list[Portfolio]:
+    return (
+        db.query(Portfolio)
+        .filter(Portfolio.user_id == user_id)
+        .order_by(Portfolio.created_at.asc())
+        .all()
+    )
+
+
+def create_user_portfolio(
+    db: Session,
+    user_id: UUID,
+    name: str = DEFAULT_PORTFOLIO_NAME,
+    *,
+    commit: bool = True,
+) -> Portfolio:
+    portfolio = Portfolio(name=name, user_id=user_id)
+    db.add(portfolio)
+    db.flush()
+
+    if commit:
+        db.commit()
+        db.refresh(portfolio)
+
+    return portfolio
+
+
+def get_or_create_default_portfolio(db: Session, user_id: UUID) -> Portfolio:
+    portfolio = (
+        db.query(Portfolio)
+        .filter(Portfolio.user_id == user_id)
+        .order_by(Portfolio.created_at.asc())
+        .first()
+    )
+
+    if portfolio is not None:
+        return portfolio
+
+    return create_user_portfolio(db, user_id)
 
 
 def compute_portfolio_performance(portfolio_id: UUID, db: Session) -> dict:

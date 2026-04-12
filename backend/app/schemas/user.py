@@ -1,7 +1,4 @@
 from pydantic import BaseModel, EmailStr, UUID4
-from typing import List, Optional
-from datetime import datetime
-from .base import TimestampSchema
 
 class UserBase(BaseModel):
     email: EmailStr
@@ -14,6 +11,7 @@ class UserCreate(UserBase):
 class UserOut(BaseModel):
     id: UUID4
     email: EmailStr
+    cash_balance: float
 
     class Config:
         from_attributes = True

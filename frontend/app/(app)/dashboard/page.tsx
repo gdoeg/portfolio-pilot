@@ -7,10 +7,10 @@ import PortfolioHoldings from "@/components/dashboard/PortfolioHoldings";
 import PortfolioChart from "@/components/charts/PortfolioChart";
 import AllocationChart from "@/components/charts/AllocationChart";
 import TransactionForm from "@/components/transactions/TransactionForm";
-import { ChartColumn, DollarSign, Trophy, Wallet } from "lucide-react";
+import { DollarSign, Landmark, Trophy, Wallet } from "lucide-react";
 
 import { FadeIn, FadeInStagger } from "@/components/ui/motion";
-import { portfolios, Portfolio, PortfolioPerformance, HoldingPerformance } from "@/lib/apiClient";
+import { auth, portfolios, Portfolio, PortfolioPerformance, HoldingPerformance, UserProfile } from "@/lib/apiClient";
 
 function fmtUsd(value: number | null): string {
   if (value === null) return "$—";
@@ -19,28 +19,39 @@ function fmtUsd(value: number | null): string {
 
 export default function DashboardPage() {
   const [portfolioList, setPortfolioList] = useState<Portfolio[]>([]);
-  const [performances, setPerformances] = useState<PortfolioPerformance[]>([]);
+  const [performancesByPortfolioId, setPerformancesByPortfolioId] = useState<Record<string, PortfolioPerformance>>({});
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isCreatingPortfolio, setIsCreatingPortfolio] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+
+  const nextPortfolioName = portfolioList.length === 0
+    ? "My Portfolio"
+    : `Portfolio ${portfolioList.length + 1}`;
 
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const list = await portfolios.list();
+      const [list, user] = await Promise.all([portfolios.list(), auth.me()]);
       setPortfolioList(list);
+      setCurrentUser(user);
 
       if (list.length > 0) {
         const perfResults = await Promise.allSettled(
           list.map((p) => portfolios.getPerformance(p.id))
         );
-        const resolved = perfResults
-          .filter((r): r is PromiseFulfilledResult<PortfolioPerformance> => r.status === "fulfilled")
-          .map((r) => r.value);
-        setPerformances(resolved);
+        const nextPerformancesByPortfolioId = list.reduce<Record<string, PortfolioPerformance>>((acc, portfolio, index) => {
+          const result = perfResults[index];
+          if (result.status === "fulfilled") {
+            acc[portfolio.id] = result.value;
+          }
+          return acc;
+        }, {});
+        setPerformancesByPortfolioId(nextPerformancesByPortfolioId);
       } else {
-        setPerformances([]);
+        setPerformancesByPortfolioId({});
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load portfolios");
@@ -57,14 +68,30 @@ export default function DashboardPage() {
     setRefreshKey((k) => k + 1);
   }, []);
 
+  const handleCreatePortfolio = useCallback(async () => {
+    setIsCreatingPortfolio(true);
+    setError(null);
+
+    try {
+      await portfolios.create(nextPortfolioName);
+      setRefreshKey((k) => k + 1);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create portfolio");
+    } finally {
+      setIsCreatingPortfolio(false);
+    }
+  }, [nextPortfolioName]);
+
   // Aggregate performance across all portfolios
+  const performances = Object.values(performancesByPortfolioId);
   const allHoldings: HoldingPerformance[] = performances.flatMap((p) => p.holdings);
   const totalInvested = performances.reduce((sum, p) => sum + p.totals.total_invested, 0);
   const totalCurrentValue = performances.every((p) => p.totals.total_current_value !== null)
     ? performances.reduce((sum, p) => sum + p.totals.total_current_value!, 0)
     : null;
-  const totalPnl = performances.every((p) => p.totals.total_unrealized_gain_loss !== null)
-    ? performances.reduce((sum, p) => sum + p.totals.total_unrealized_gain_loss!, 0)
+  const cashBalance = currentUser?.cash_balance ?? null;
+  const totalAccountValue = cashBalance !== null
+    ? cashBalance + (totalCurrentValue ?? totalInvested)
     : null;
 
   const stats = [
@@ -74,29 +101,39 @@ export default function DashboardPage() {
       icon: <Wallet className="size-5" />,
     },
     {
-      title: "Total Portfolio Value",
-      value: isLoading ? "—" : fmtUsd(totalCurrentValue ?? (totalInvested || null)),
+      title: "Cash Balance",
+      value: isLoading ? "—" : fmtUsd(cashBalance),
       icon: <DollarSign className="size-5" />,
     },
     {
-      title: "Total Invested",
-      value: isLoading ? "—" : fmtUsd(totalInvested || null),
-      icon: <ChartColumn className="size-5" />,
+      title: "Total Portfolio Value",
+      value: isLoading ? "—" : fmtUsd(totalCurrentValue ?? (totalInvested || null)),
+      icon: <Trophy className="size-5" />,
     },
     {
-      title: "Unrealized P&L",
-      value: isLoading ? "—" : fmtUsd(totalPnl),
-      icon: <Trophy className="size-5" />,
+      title: "Total Account Value",
+      value: isLoading ? "—" : fmtUsd(totalAccountValue),
+      icon: <Landmark className="size-5" />,
     },
   ];
 
-  const summaryPortfolios = portfolioList.map((p) => ({
-    id: p.id,
-    name: p.name,
-    value: "$—",
-    change: 0,
-    assetCount: 0,
-  }));
+  const summaryPortfolios = portfolioList.map((portfolio) => {
+    const performance = performancesByPortfolioId[portfolio.id];
+    const value = performance
+      ? performance.totals.total_current_value ?? performance.totals.total_invested
+      : null;
+    const invested = performance?.totals.total_invested ?? 0;
+    const pnl = performance?.totals.total_unrealized_gain_loss ?? 0;
+    const change = invested > 0 ? (pnl / invested) * 100 : 0;
+
+    return {
+      id: portfolio.id,
+      name: portfolio.name,
+      value: fmtUsd(value),
+      change,
+      assetCount: performance?.holdings.length ?? 0,
+    };
+  });
 
   return (
     <div className="space-y-5 sm:space-y-6 2xl:space-y-8">
@@ -136,7 +173,11 @@ export default function DashboardPage() {
               <p className="text-sm text-slate-400">Loading portfolios…</p>
             </div>
           ) : (
-            <PortfolioSummary portfolios={summaryPortfolios} />
+            <PortfolioSummary
+              portfolios={summaryPortfolios}
+              onCreate={handleCreatePortfolio}
+              isCreating={isCreatingPortfolio}
+            />
           )}
         </div>
       </div>
