@@ -14,3 +14,4 @@ from .transaction import TransactionBase, TransactionCreate, TransactionRead, Tr
 from .watchlist import WatchlistBase, WatchlistCreate, WatchlistRead, WatchlistWithItems
 from .watchlist_item import WatchlistItemBase, WatchlistItemCreate, WatchlistItemRead
 from .ai_conversation import ConversationHistoryResponse, ConversationRead, MessageRead
+from .alert import AlertBase, AlertCreate, AlertRead

@@ -120,6 +120,7 @@ export interface UserProfile {
   last_name: string | null;
   username: string | null;
   cash_balance: number;
+  email_notifications_enabled: boolean;
   updated_at: string;
 }
 
@@ -128,6 +129,7 @@ export interface UserProfileUpdatePayload {
   last_name?: string;
   username?: string;
   password?: string;
+  email_notifications_enabled?: boolean;
 }
 
 export const auth = {
@@ -381,6 +383,45 @@ export const watchlist = {
   /** DELETE /api/watchlist/{symbol} */
   remove: (symbol: string) =>
     request<void>(`/watchlist/${symbol.toUpperCase()}`, {
+      method: "DELETE",
+    }),
+};
+
+// ---------------------------------------------------------------------------
+// Alerts
+// ---------------------------------------------------------------------------
+
+export interface PriceAlert {
+  id: string;
+  user_id: string;
+  symbol: string;
+  target_price: number;
+  direction: "above" | "below";
+  triggered: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PriceAlertCreate {
+  symbol: string;
+  target_price: number;
+  direction: "above" | "below";
+}
+
+export const alerts = {
+  /** GET /api/alerts */
+  list: () => request<PriceAlert[]>("/alerts/"),
+
+  /** POST /api/alerts */
+  create: (payload: PriceAlertCreate) =>
+    request<PriceAlert>("/alerts/", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  /** DELETE /api/alerts/{id} */
+  delete: (id: string) =>
+    request<void>(`/alerts/${id}`, {
       method: "DELETE",
     }),
 };

@@ -77,6 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             last_name: null,
             username: null,
             cash_balance: 0,
+            email_notifications_enabled: true,
             updated_at: new Date(0).toISOString(),
           });
         }
@@ -117,6 +118,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           last_name: null,
           username: null,
           cash_balance: 0,
+          email_notifications_enabled: true,
           updated_at: new Date(0).toISOString(),
         });
       }

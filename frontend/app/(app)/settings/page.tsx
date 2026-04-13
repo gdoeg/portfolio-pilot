@@ -23,6 +23,7 @@ type SettingsFormState = {
   username: string;
   email: string;
   cash_balance: string;
+  email_notifications_enabled: boolean;
   password: string;
 };
 
@@ -41,6 +42,7 @@ export default function SettingsPage() {
     username: "",
     email: "",
     cash_balance: formatCurrency(0),
+    email_notifications_enabled: true,
     password: "",
   });
   const [initialValues, setInitialValues] = useState<Omit<SettingsFormState, "password"> | null>(null);
@@ -67,6 +69,7 @@ export default function SettingsPage() {
       username: user.username ?? "",
       email: user.email,
       cash_balance: formatCurrency(user.cash_balance),
+      email_notifications_enabled: user.email_notifications_enabled,
     };
 
     setInitialValues(nextValues);
@@ -83,6 +86,7 @@ export default function SettingsPage() {
       form.first_name !== initialValues.first_name ||
       form.last_name !== initialValues.last_name ||
       form.username !== initialValues.username ||
+      form.email_notifications_enabled !== initialValues.email_notifications_enabled ||
       form.password.length > 0
     );
   }, [form, initialValues]);
@@ -117,11 +121,13 @@ export default function SettingsPage() {
       const payload: {
         first_name: string;
         last_name: string;
+        email_notifications_enabled: boolean;
         username?: string;
         password?: string;
       } = {
         first_name: firstName,
         last_name: lastName,
+        email_notifications_enabled: form.email_notifications_enabled,
       };
 
       if (username) {
@@ -140,6 +146,7 @@ export default function SettingsPage() {
         username: updatedProfile.username ?? "",
         email: updatedProfile.email,
         cash_balance: formatCurrency(updatedProfile.cash_balance),
+        email_notifications_enabled: updatedProfile.email_notifications_enabled,
       });
       setForm({
         first_name: updatedProfile.first_name ?? "",
@@ -147,6 +154,7 @@ export default function SettingsPage() {
         username: updatedProfile.username ?? "",
         email: updatedProfile.email,
         cash_balance: formatCurrency(updatedProfile.cash_balance),
+        email_notifications_enabled: updatedProfile.email_notifications_enabled,
         password: "",
       });
       setSuccess("Profile updated successfully.");
@@ -259,6 +267,21 @@ export default function SettingsPage() {
                     <Input value={form.cash_balance} readOnly disabled />
                   </div>
                 </div>
+
+                <label className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/4 px-4 py-3 text-sm text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={form.email_notifications_enabled}
+                    onChange={(event) => updateField("email_notifications_enabled", event.target.checked)}
+                    className="mt-1 size-4 rounded border-white/20 bg-slate-950/60 text-sky-400 focus:ring-sky-400/50"
+                  />
+                  <span>
+                    <span className="block font-medium text-white">Enable email notifications</span>
+                    <span className="mt-1 block text-xs text-slate-400">
+                      Send an email when one of your stock price alerts is triggered.
+                    </span>
+                  </span>
+                </label>
 
                 {error && <p className="text-sm text-red-400">{error}</p>}
                 {success && <p className="text-sm text-emerald-400">{success}</p>}

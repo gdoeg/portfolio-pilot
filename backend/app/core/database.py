@@ -49,6 +49,13 @@ def ensure_runtime_schema() -> None:
                     text("ALTER TABLE users ADD COLUMN cash_balance FLOAT NOT NULL DEFAULT 10000")
                 )
                 logger.info("Added users.cash_balance column with default paper cash balance.")
+            if "email_notifications_enabled" not in user_columns:
+                connection.execute(
+                    text(
+                        "ALTER TABLE users ADD COLUMN email_notifications_enabled BOOLEAN NOT NULL DEFAULT TRUE"
+                    )
+                )
+                logger.info("Added users.email_notifications_enabled column.")
     except SQLAlchemyError:
         logger.exception("Unable to apply runtime user schema patches.")
 

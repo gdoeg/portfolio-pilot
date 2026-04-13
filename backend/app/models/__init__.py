@@ -6,3 +6,4 @@ from .portfolio import Portfolio
 from .transaction import Transaction
 from .watchlist import Watchlist
 from .watchlist_item import WatchlistItem
+from .alert import Alert
