@@ -59,7 +59,7 @@ export default function MarketPage() {
       if (error instanceof ApiError && error.status === 401) {
         return;
       }
-      throw error;
+      setWatchlistError(getErrorMessage(error, `Could not add ${quote.symbol} to the watchlist.`));
     }
   }, []);
 
@@ -72,7 +72,7 @@ export default function MarketPage() {
       if (error instanceof ApiError && error.status === 401) {
         return;
       }
-      throw error;
+      setWatchlistError(getErrorMessage(error, `Could not remove ${symbol} from the watchlist.`));
     }
   }, []);
 
