@@ -1,9 +1,16 @@
+"use client";
+
 import { Bell } from "lucide-react";
 
 import AlertsPanel from "@/components/alerts/AlertsPanel";
+import GuestBanner from "@/components/layout/GuestBanner";
 import { FadeIn } from "@/components/ui/motion";
+import { useAuth } from "@/context/AuthContext";
 
 export default function NotificationsPage() {
+  const { token, user } = useAuth();
+  const isAuthenticated = Boolean(token || user);
+
   return (
     <div className="space-y-5 sm:space-y-6 2xl:space-y-8">
       <FadeIn>
@@ -21,8 +28,14 @@ export default function NotificationsPage() {
         </div>
       </FadeIn>
 
+      {!isAuthenticated && (
+        <FadeIn>
+          <GuestBanner message="Sign in to create price alerts and get notified when your targets hit." />
+        </FadeIn>
+      )}
+
       <FadeIn>
-        <AlertsPanel />
+        <AlertsPanel isGuestMode={!isAuthenticated} />
       </FadeIn>
     </div>
   );

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Bell, Bot, ChartColumnBig, LayoutDashboard, LogOut, PanelLeftClose, PanelLeftOpen, Settings, TrendingUp, Wallet, X } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { ArrowLeft, Bell, Bot, ChartColumnBig, LayoutDashboard, LogOut, PanelLeftClose, PanelLeftOpen, Settings, TrendingUp, Wallet, X } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
@@ -25,7 +25,25 @@ type SidebarProps = {
 
 export default function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse }: SidebarProps) {
   const pathname = usePathname();
-  const { logout } = useAuth();
+  const router = useRouter();
+  const { logout, token, user } = useAuth();
+  const isAuthenticated = Boolean(token || user);
+
+  const handleFooterAction = () => {
+    onClose();
+
+    if (isAuthenticated) {
+      logout();
+      return;
+    }
+
+    if (window.history.length > 1) {
+      router.back();
+      return;
+    }
+
+    router.push("/");
+  };
 
   return (
     <>
@@ -123,16 +141,18 @@ export default function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse
           </Link>
           <Button
             variant="ghost"
-            title={isCollapsed ? "Log out" : undefined}
-            onClick={logout}
+            title={isCollapsed ? (isAuthenticated ? "Log out" : "Back") : undefined}
+            onClick={handleFooterAction}
             className={cn(
               "h-10 w-full px-3 text-sm text-slate-300 transition-all duration-300 xl:h-11 xl:px-4 xl:text-[15px] 2xl:text-base",
               "md:justify-center md:px-0 lg:justify-start lg:px-3 xl:px-4",
               isCollapsed && "lg:justify-center lg:px-0",
             )}
           >
-            <LogOut className="size-4 shrink-0 xl:size-[1.15rem]" />
-            <span className={cn("truncate transition-all duration-300 md:hidden lg:block", isCollapsed && "lg:w-0 lg:opacity-0")}>Log out</span>
+            {isAuthenticated ? <LogOut className="size-4 shrink-0 xl:size-[1.15rem]" /> : <ArrowLeft className="size-4 shrink-0 xl:size-[1.15rem]" />}
+            <span className={cn("truncate transition-all duration-300 md:hidden lg:block", isCollapsed && "lg:w-0 lg:opacity-0")}>
+              {isAuthenticated ? "Log out" : "Back"}
+            </span>
           </Button>
         </div>
       </aside>

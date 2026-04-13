@@ -10,6 +10,16 @@ import {
 import { useRouter } from "next/navigation";
 import { ApiError, auth, clearToken, getToken, setToken, UserProfile } from "@/lib/apiClient";
 
+function isInvalidLoginError(error: unknown): error is ApiError {
+  if (!(error instanceof ApiError)) {
+    return false;
+  }
+
+  return error.path === "/auth/login"
+    && (error.status === 400 || error.status === 401)
+    && /invalid credentials/i.test(error.detail);
+}
+
 interface AuthContextValue {
   token: string | null;
   user: UserProfile | null;
@@ -55,11 +65,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    const currentToken = token;
     let isMounted = true;
 
     async function hydrateFromToken() {
       try {
-        const parts = token.split(".");
+        const parts = currentToken.split(".");
         if (parts.length !== 3) {
           clearToken();
           if (isMounted) {
@@ -105,7 +116,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string) => {
-      const response = await auth.login(email, password);
+      let response;
+
+      try {
+        response = await auth.login(email, password);
+      } catch (error) {
+        if (isInvalidLoginError(error)) {
+          throw new Error("Wrong email/password.");
+        }
+
+        throw error;
+      }
+
       setToken(response.access_token);
       setTokenState(response.access_token);
       try {
