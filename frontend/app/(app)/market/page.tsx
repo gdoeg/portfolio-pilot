@@ -6,13 +6,18 @@ import { TrendingUp } from "lucide-react";
 import StockSearch from "@/components/market/StockSearch";
 import WatchlistSidebar from "@/components/market/WatchlistSidebar";
 import { FadeIn } from "@/components/ui/motion";
-import { StockQuote, watchlist as watchlistApi } from "@/lib/apiClient";
+import { ApiError, StockQuote, watchlist as watchlistApi } from "@/lib/apiClient";
+import { useAuth } from "@/context/AuthContext";
+import GuestBanner from "@/components/layout/GuestBanner";
 
 function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
 export default function MarketPage() {
+  const { token, user } = useAuth();
+  const isAuthenticated = Boolean(token || user);
+
   const [watchlist, setWatchlist] = useState<string[]>([]);
   const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
   const [isWatchlistLoading, setIsWatchlistLoading] = useState(true);
@@ -22,16 +27,24 @@ export default function MarketPage() {
     setIsWatchlistLoading(true);
     setWatchlistError(null);
 
+    if (!isAuthenticated) {
+      setWatchlist([]);
+      setIsWatchlistLoading(false);
+      return;
+    }
+
     try {
       const items = await watchlistApi.list();
       setWatchlist(items.map((item) => item.symbol));
     } catch (error) {
       setWatchlist([]);
-      setWatchlistError(getErrorMessage(error, "Could not load watchlist."));
+      if (!(error instanceof ApiError && error.status === 401)) {
+        setWatchlistError(getErrorMessage(error, "Could not load watchlist."));
+      }
     } finally {
       setIsWatchlistLoading(false);
     }
-  }, []);
+  }, [isAuthenticated]);
 
   useEffect(() => {
     void loadWatchlist();
@@ -39,14 +52,28 @@ export default function MarketPage() {
 
   const handleAddToWatchlist = useCallback(async (quote: StockQuote) => {
     setWatchlistError(null);
-    const item = await watchlistApi.add({ symbol: quote.symbol });
-    setWatchlist((prev) => (prev.includes(item.symbol) ? prev : [item.symbol, ...prev]));
+    try {
+      const item = await watchlistApi.add({ symbol: quote.symbol });
+      setWatchlist((prev) => (prev.includes(item.symbol) ? prev : [item.symbol, ...prev]));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        return;
+      }
+      setWatchlistError(getErrorMessage(error, `Could not add ${quote.symbol} to the watchlist.`));
+    }
   }, []);
 
   const handleRemoveFromWatchlist = useCallback(async (symbol: string) => {
     setWatchlistError(null);
-    await watchlistApi.remove(symbol);
-    setWatchlist((prev) => prev.filter((entry) => entry !== symbol));
+    try {
+      await watchlistApi.remove(symbol);
+      setWatchlist((prev) => prev.filter((entry) => entry !== symbol));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        return;
+      }
+      setWatchlistError(getErrorMessage(error, `Could not remove ${symbol} from the watchlist.`));
+    }
   }, []);
 
   return (
@@ -67,6 +94,12 @@ export default function MarketPage() {
           </div>
         </div>
       </FadeIn>
+
+      {!isAuthenticated && (
+        <FadeIn>
+          <GuestBanner message="Sign in to save stocks to your watchlist and unlock full features." />
+        </FadeIn>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3 lg:gap-5 2xl:gap-6">
         {/* Main content: search + result */}

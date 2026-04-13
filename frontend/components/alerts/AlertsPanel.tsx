@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { Bell, BellRing, Trash2 } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
@@ -8,7 +9,11 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import Badge from "@/components/ui/Badge";
 import { FadeIn } from "@/components/ui/motion";
-import { alerts as alertsApi, PriceAlert } from "@/lib/apiClient";
+import { alerts as alertsApi, ApiError, PriceAlert } from "@/lib/apiClient";
+
+interface AlertsPanelProps {
+  isGuestMode?: boolean;
+}
 
 function fmtUsd(value: number): string {
   return value.toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -18,7 +23,7 @@ function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-export default function AlertsPanel() {
+export default function AlertsPanel({ isGuestMode = false }: AlertsPanelProps) {
   const [alertList, setAlertList] = useState<PriceAlert[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -33,15 +38,25 @@ export default function AlertsPanel() {
   const loadAlerts = useCallback(async () => {
     setIsLoading(true);
     setLoadError(null);
+
+    if (isGuestMode) {
+      setAlertList([]);
+      setIsLoading(false);
+      return;
+    }
+
     try {
       const data = await alertsApi.list();
       setAlertList(data);
     } catch (error) {
-      setLoadError(getErrorMessage(error, "Could not load alerts."));
+      setAlertList([]);
+      if (!(error instanceof ApiError && error.status === 401)) {
+        setLoadError(getErrorMessage(error, "Could not load alerts."));
+      }
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [isGuestMode]);
 
   useEffect(() => {
     void loadAlerts();
@@ -51,6 +66,11 @@ export default function AlertsPanel() {
     async (e: React.FormEvent) => {
       e.preventDefault();
       setFormError(null);
+
+      if (isGuestMode) {
+        setFormError("Sign in to create alerts.");
+        return;
+      }
 
       const sym = symbol.trim().toUpperCase();
       const price = parseFloat(targetPrice);
@@ -71,22 +91,33 @@ export default function AlertsPanel() {
         setSymbol("");
         setTargetPrice("");
       } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          setFormError("Sign in to create alerts.");
+          return;
+        }
         setFormError(getErrorMessage(error, "Could not create alert."));
       } finally {
         setIsSubmitting(false);
       }
     },
-    [symbol, targetPrice, direction],
+    [direction, isGuestMode, symbol, targetPrice],
   );
 
   const handleDelete = useCallback(async (id: string) => {
+    if (isGuestMode) {
+      return;
+    }
+
     try {
       await alertsApi.delete(id);
       setAlertList((prev) => prev.filter((a) => a.id !== id));
     } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        return;
+      }
       setLoadError(getErrorMessage(error, "Could not delete alert."));
     }
-  }, []);
+  }, [isGuestMode]);
 
   return (
     <div className="space-y-5">
@@ -105,6 +136,7 @@ export default function AlertsPanel() {
                   value={symbol}
                   onChange={(e) => setSymbol(e.target.value)}
                   className="uppercase"
+                  disabled={isGuestMode || isSubmitting}
                 />
               </div>
               <div className="space-y-1">
@@ -116,6 +148,7 @@ export default function AlertsPanel() {
                   placeholder="e.g. 200.00"
                   value={targetPrice}
                   onChange={(e) => setTargetPrice(e.target.value)}
+                  disabled={isGuestMode || isSubmitting}
                 />
               </div>
               <div className="space-y-1">
@@ -123,6 +156,7 @@ export default function AlertsPanel() {
                 <select
                   value={direction}
                   onChange={(e) => setDirection(e.target.value as "above" | "below")}
+                  disabled={isGuestMode || isSubmitting}
                   className="h-10 w-full rounded-2xl border border-white/10 bg-white/6 px-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-400/50"
                 >
                   <option value="above">Rises above</option>
@@ -137,8 +171,8 @@ export default function AlertsPanel() {
               </p>
             )}
 
-            <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
-              {isSubmitting ? "Creating…" : "Create Alert"}
+            <Button type="submit" disabled={isGuestMode || isSubmitting} className="w-full sm:w-auto">
+              {isGuestMode ? "Sign In to Create Alerts" : isSubmitting ? "Creating…" : "Create Alert"}
             </Button>
           </form>
         </CardContent>
@@ -160,6 +194,22 @@ export default function AlertsPanel() {
               <span aria-hidden="true" className="animate-pulse">●</span>
               <span aria-hidden="true" className="animate-pulse delay-75">●</span>
               <span aria-hidden="true" className="animate-pulse delay-150">●</span>
+            </div>
+          ) : isGuestMode ? (
+            <div className="flex flex-col items-center gap-3 py-8 text-center">
+              <Bell className="size-8 text-slate-600" />
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-white">Sign in to manage alerts</p>
+                <p className="text-sm text-slate-400">
+                  Create price alerts and receive notifications when a stock crosses your target.
+                </p>
+              </div>
+              <Link
+                href="/login"
+                className="rounded-full border border-white/20 bg-white/8 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/12"
+              >
+                Sign In
+              </Link>
             </div>
           ) : alertList.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-8 text-center">
