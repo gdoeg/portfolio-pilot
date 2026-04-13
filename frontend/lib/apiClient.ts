@@ -5,7 +5,8 @@
  * TODO: Add request cancellation (AbortController)
  */
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api";
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 // ---------------------------------------------------------------------------
 // Token helpers
@@ -49,7 +50,7 @@ export class ApiError extends Error {
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { params, ...init } = options;
 
-  let url = `${BASE_URL}${path}`;
+  let url = `${API_BASE_URL}/api${path}`;
   if (params) {
     const searchParams = new URLSearchParams(
       Object.entries(params).map(([k, v]) => [k, String(v)])
