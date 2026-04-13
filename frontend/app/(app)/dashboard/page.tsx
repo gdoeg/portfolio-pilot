@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import StatsCard from "@/components/dashboard/StatsCard";
 import PortfolioSummary from "@/components/dashboard/PortfolioSummary";
 import PortfolioHoldings from "@/components/dashboard/PortfolioHoldings";
@@ -14,6 +13,7 @@ import { FadeIn, FadeInStagger } from "@/components/ui/motion";
 import { auth, portfolios, Portfolio, PortfolioPerformance, HoldingPerformance, UserProfile } from "@/lib/apiClient";
 import { MOCK_PORTFOLIO, MOCK_PORTFOLIO_PERFORMANCE, MOCK_USER_PROFILE } from "@/lib/mockData";
 import { useAuth } from "@/context/AuthContext";
+import GuestBanner from "@/components/layout/GuestBanner";
 
 function fmtUsd(value: number | null): string {
   if (value === null) return "$—";
@@ -166,18 +166,7 @@ export default function DashboardPage() {
 
       {!isAuthenticated && (
         <FadeIn>
-          <div className="flex flex-col gap-2 rounded-[22px] border border-amber-400/30 bg-amber-400/8 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-            <p className="text-sm text-amber-200">
-              <span className="font-semibold">Guest Mode</span> — You are viewing demo data.{" "}
-              Sign in to track your real portfolio.
-            </p>
-            <Link
-              href="/login"
-              className="shrink-0 rounded-full border border-amber-400/40 bg-amber-400/12 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-amber-100 transition hover:bg-amber-400/20"
-            >
-              Sign In
-            </Link>
-          </div>
+          <GuestBanner />
         </FadeIn>
       )}
 

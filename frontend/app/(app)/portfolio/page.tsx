@@ -1,12 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import PortfolioSummary from "@/components/dashboard/PortfolioSummary";
 import PortfolioCard from "@/components/portfolio/PortfolioCard";
 import { FadeIn, FadeInStagger } from "@/components/ui/motion";
-import { portfolios, Portfolio } from "@/lib/apiClient";
+import { portfolios, Portfolio, ApiError } from "@/lib/apiClient";
+import { useAuth } from "@/context/AuthContext";
+import GuestBanner from "@/components/layout/GuestBanner";
 
 export default function PortfolioPage() {
+  const { token, user } = useAuth();
+  const isAuthenticated = Boolean(token || user);
+
   const [portfolioList, setPortfolioList] = useState<Portfolio[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreatingPortfolio, setIsCreatingPortfolio] = useState(false);
@@ -16,15 +22,25 @@ export default function PortfolioPage() {
     setIsLoading(true);
     setError(null);
 
+    if (!isAuthenticated) {
+      setPortfolioList([]);
+      setIsLoading(false);
+      return;
+    }
+
     try {
       const list = await portfolios.list();
       setPortfolioList(list);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load portfolios");
+      if (err instanceof ApiError && err.status === 401) {
+        setPortfolioList([]);
+      } else {
+        setError(err instanceof Error ? err.message : "Failed to load portfolios");
+      }
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [isAuthenticated]);
 
   useEffect(() => {
     fetchPortfolios();
@@ -63,6 +79,12 @@ export default function PortfolioPage() {
         </div>
       </FadeIn>
 
+      {!isAuthenticated && (
+        <FadeIn>
+          <GuestBanner />
+        </FadeIn>
+      )}
+
       {error && (
         <FadeIn>
           <p className="text-sm text-red-400">{error}</p>
@@ -73,6 +95,23 @@ export default function PortfolioPage() {
         <FadeIn>
           <div className="rounded-[28px] border border-white/10 bg-white/4 px-6 py-10 text-center backdrop-blur-xl">
             <p className="text-sm text-slate-400">Loading portfolios…</p>
+          </div>
+        </FadeIn>
+      ) : !isAuthenticated ? (
+        <FadeIn>
+          <div className="rounded-[28px] border border-white/10 bg-white/4 px-6 py-10 text-center backdrop-blur-xl">
+            <h2 className="text-lg font-semibold text-white">Sign in to view your portfolio</h2>
+            <p className="mt-2 text-sm text-slate-400">
+              Create an account to start tracking holdings, performance, and allocation.
+            </p>
+            <div className="mt-4 flex justify-center">
+              <Link
+                href="/login"
+                className="rounded-full border border-white/20 bg-white/8 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/12"
+              >
+                Sign In
+              </Link>
+            </div>
           </div>
         </FadeIn>
       ) : hasPortfolios ? (
