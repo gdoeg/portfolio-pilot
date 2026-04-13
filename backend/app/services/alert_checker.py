@@ -12,7 +12,9 @@ import time
 
 from app.core.database import SessionLocal
 from app.models.alert import Alert
+from app.services.email_service import send_alert_email
 from app.services.market_data import get_stock_price
+from sqlalchemy.orm import joinedload
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +25,12 @@ def _check_alerts() -> None:
     """Check all untriggered alerts against the current market price."""
     db = SessionLocal()
     try:
-        pending = db.query(Alert).filter(Alert.triggered.is_(False)).all()
+        pending = (
+            db.query(Alert)
+            .options(joinedload(Alert.user))
+            .filter(Alert.triggered.is_(False))
+            .all()
+        )
         if not pending:
             return
 
@@ -33,6 +40,7 @@ def _check_alerts() -> None:
         for symbol in symbols:
             prices[symbol] = get_stock_price(symbol)
 
+        triggered_alerts: list[tuple[Alert, float]] = []
         for alert in pending:
             price = prices.get(alert.symbol)
             if price is None:
@@ -46,6 +54,7 @@ def _check_alerts() -> None:
 
             if triggered:
                 alert.triggered = True
+                triggered_alerts.append((alert, price))
                 logger.info(
                     "Alert triggered: %s %s %.4f (current price %.4f)",
                     alert.symbol,
@@ -55,6 +64,25 @@ def _check_alerts() -> None:
                 )
 
         db.commit()
+
+        for alert, price in triggered_alerts:
+            user = alert.user
+            if user is None or not user.email:
+                logger.warning("Triggered alert %s has no user email; skipping email notification.", alert.id)
+                continue
+
+            if not user.email_notifications_enabled:
+                continue
+
+            try:
+                send_alert_email(
+                    user_email=user.email,
+                    symbol=alert.symbol,
+                    target_price=alert.target_price,
+                    current_price=price,
+                )
+            except Exception:
+                logger.exception("Failed to send alert email for alert %s", alert.id)
     except Exception:
         logger.exception("Error while checking alerts")
         db.rollback()

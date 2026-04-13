@@ -15,6 +15,7 @@ class UserUpdate(BaseModel):
     last_name: str | None = None
     username: str | None = None
     password: str | None = Field(default=None, min_length=6)
+    email_notifications_enabled: bool | None = None
 
     @field_validator("first_name", "last_name", "username", mode="before")
     @classmethod
@@ -36,4 +37,5 @@ class UserOut(BaseModel):
     last_name: str | None = None
     username: str | None = None
     cash_balance: float
+    email_notifications_enabled: bool
     updated_at: datetime

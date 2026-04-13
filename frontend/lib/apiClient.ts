@@ -120,6 +120,7 @@ export interface UserProfile {
   last_name: string | null;
   username: string | null;
   cash_balance: number;
+  email_notifications_enabled: boolean;
   updated_at: string;
 }
 
@@ -128,6 +129,7 @@ export interface UserProfileUpdatePayload {
   last_name?: string;
   username?: string;
   password?: string;
+  email_notifications_enabled?: boolean;
 }
 
 export const auth = {

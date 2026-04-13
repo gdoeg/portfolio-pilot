@@ -1,5 +1,5 @@
 
-from sqlalchemy import Column, Float, String
+from sqlalchemy import Boolean, Column, Float, String
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import UUID
 from .base import Base, TimestampMixin, default_uuid
@@ -14,6 +14,7 @@ class User(Base, TimestampMixin):
     username = Column(String, unique=True, nullable=True, index=True)
     password_hash = Column(String, nullable=False)
     cash_balance = Column(Float, nullable=False, default=10000.0)
+    email_notifications_enabled = Column(Boolean, nullable=False, default=True)
     portfolios = relationship("Portfolio", back_populates="user", cascade="all, delete-orphan")
     watchlists = relationship("Watchlist", back_populates="user", cascade="all, delete-orphan")
     alerts = relationship("Alert", back_populates="user", cascade="all, delete-orphan")

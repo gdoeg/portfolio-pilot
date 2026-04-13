@@ -9,9 +9,18 @@
 ## Running the Backend
 1. Install dependencies:
    ```bash
-   pip install fastapi uvicorn pydantic python-dotenv
+   pip install -r requirements.txt
    ```
-2. Start the server:
+2. Configure environment variables in `backend/.env`:
+   ```env
+   DATABASE_URL=
+   SECRET_KEY=
+   ALPHA_VANTAGE_API_KEY=
+   EMAIL_API_KEY=
+   EMAIL_FROM=Portfolio Pilot <onboarding@resend.dev>
+   ```
+   `EMAIL_FROM` defaults to Resend's onboarding sender for local testing. Use a verified domain in production.
+3. Start the server:
    ```bash
    uvicorn app.main:app --reload
    ```

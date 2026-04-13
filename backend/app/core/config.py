@@ -7,25 +7,31 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings
 
+
 class Settings(BaseSettings):
     database_url: str
     secret_key: str = "dev-secret"
     # Alpha Vantage API key – set ALPHA_VANTAGE_API_KEY in your environment or .env file.
     # Obtain a free key at https://www.alphavantage.co/support/#api-key
-    
 
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
 
     alpha_vantage_api_key: str = ""
-    
+
     # AI provider settings.
     ai_provider: str = "groq"
     groq_api_key: str = ""
     groq_model: str = "llama-3.3-70b-versatile"
 
+    # Transactional email settings.
+    email_api_key: str = ""
+    # TODO: Replace onboarding@resend.dev with verified domain sender before production
+    email_from: str = "Portfolio Pilot <onboarding@resend.dev>"
+
     class Config:
         env_file = str(Path(__file__).resolve().parents[2] / ".env")
+
 
 @lru_cache()
 def get_settings():
