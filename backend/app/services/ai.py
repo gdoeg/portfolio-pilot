@@ -315,9 +315,11 @@ def _ensure_trade_action(question: str, response_text: str) -> str:
     if explicit_trade_request is None:
         return response_text
 
+    action_json = json.dumps(explicit_trade_request, separators=(",", ":"))
+
     return (
         f"{cleaned_response}\n"
-        f"TRADE_ACTION: {json.dumps(explicit_trade_request, separators=(",", ":"))}"
+        f"TRADE_ACTION: {action_json}"
     ).strip()
 
 
