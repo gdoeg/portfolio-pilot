@@ -23,6 +23,11 @@ logger = logging.getLogger(__name__)
 # Create FastAPI app instance
 app = FastAPI(title="Portfolio Pilot API")
 
+allow_origins = [
+    "https://portfolio-pilot-neon.vercel.app",
+    "https://portfolio-pilot-ark311p0t-gdoegs-projects.vercel.app",
+]
+
 @app.on_event("startup")
 def on_startup() -> None:
     """Initialize optional services without preventing API startup."""
@@ -47,10 +52,10 @@ def on_startup() -> None:
         start_alert_checker()
     except Exception:
         logger.exception("Alert checker failed to start; continuing without background alerts.")
-# Enable CORS for local frontend development
+# Enable CORS for deployed frontend origins
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=allow_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
