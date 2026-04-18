@@ -1,4 +1,5 @@
 import logging
+from pathlib import Path
 
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import sessionmaker
@@ -9,17 +10,40 @@ from app.models.base import Base
 
 logger = logging.getLogger(__name__)
 
-DATABASE_URL = settings.database_url
+DEFAULT_SQLITE_URL = f"sqlite:///{Path(__file__).resolve().parents[2] / 'portfolio_pilot.db'}"
 
-if not DATABASE_URL:
-    raise RuntimeError("DATABASE_URL is not set in environment variables or settings.")
 
-engine = create_engine(
-    DATABASE_URL,
-    pool_pre_ping=True,
-    pool_recycle=1800,
-    poolclass=NullPool if DATABASE_URL.startswith("sqlite") else None,
-)
+def _build_engine(database_url: str | None):
+    configured_url = (database_url or "").strip()
+    engine_url = configured_url or DEFAULT_SQLITE_URL
+
+    if not configured_url:
+        logger.warning("DATABASE_URL is not configured; falling back to local sqlite database.")
+
+    try:
+        return create_engine(
+            engine_url,
+            pool_pre_ping=True,
+            pool_recycle=1800,
+            poolclass=NullPool if engine_url.startswith("sqlite") else None,
+        )
+    except Exception:
+        if engine_url == DEFAULT_SQLITE_URL:
+            raise
+
+        logger.exception(
+            "Failed to initialize database engine for configured DATABASE_URL; falling back to local sqlite database."
+        )
+        return create_engine(
+            DEFAULT_SQLITE_URL,
+            pool_pre_ping=True,
+            pool_recycle=1800,
+            poolclass=NullPool,
+        )
+
+
+DATABASE_URL = (settings.database_url or "").strip() or DEFAULT_SQLITE_URL
+engine = _build_engine(settings.database_url)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

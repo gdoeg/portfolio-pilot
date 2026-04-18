@@ -4,6 +4,9 @@ Main entry point for the FastAPI application.
 - Enables CORS for local frontend
 - Includes API routers
 """
+import logging
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import ai, auth, portfolios, stocks, transactions, users, watchlist as watchlist_routes
@@ -13,16 +16,37 @@ from app.core.database import Base, engine, ensure_runtime_schema
 from app.models import user, portfolio, transaction, watchlist, watchlist_item, ai_conversation, alert
 from app.services.alert_checker import start_alert_checker
 
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 # Create FastAPI app instance
 app = FastAPI(title="Portfolio Pilot API")
 
 @app.on_event("startup")
 def on_startup() -> None:
-    """Initialize database schema on application startup."""
-    print("Registered tables:", Base.metadata.tables.keys())
-    Base.metadata.create_all(bind=engine)
-    ensure_runtime_schema()
-    start_alert_checker()
+    """Initialize optional services without preventing API startup."""
+    logger.info("App is initializing")
+    logger.info(
+        "Environment presence: DATABASE_URL=%s SECRET_KEY=%s GROQ_API_KEY=%s ALPHA_VANTAGE_API_KEY=%s EMAIL_API_KEY=%s",
+        bool(os.getenv("DATABASE_URL")),
+        bool(os.getenv("SECRET_KEY")),
+        bool(os.getenv("GROQ_API_KEY")),
+        bool(os.getenv("ALPHA_VANTAGE_API_KEY")),
+        bool(os.getenv("EMAIL_API_KEY")),
+    )
+    logger.info("Registered tables: %s", list(Base.metadata.tables.keys()))
+
+    try:
+        Base.metadata.create_all(bind=engine)
+        ensure_runtime_schema()
+    except Exception:
+        logger.exception("Database initialization failed during startup; continuing without blocking app startup.")
+
+    try:
+        start_alert_checker()
+    except Exception:
+        logger.exception("Alert checker failed to start; continuing without background alerts.")
 # Enable CORS for local frontend development
 app.add_middleware(
     CORSMiddleware,
@@ -33,6 +57,12 @@ app.add_middleware(
 )
 
 # Health check route
+@app.get("/")
+def root_health_check():
+    """Simple root health endpoint for deployment checks."""
+    return {"status": "ok"}
+
+
 @app.get("/health")
 def health_check():
     """Health check endpoint."""

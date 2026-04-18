@@ -120,6 +120,8 @@ def _build_prompt(data: PortfolioInsightInput) -> str:
             f"represent elevated concentration risk: {symbols}.\n"
         )
 
+    default_none_provided = "  (none provided)\n"
+
     prompt = (
         "You are a professional portfolio analyst. "
         "Write a concise portfolio summary of 3 to 6 sentences in a professional tone "
@@ -132,9 +134,9 @@ def _build_prompt(data: PortfolioInsightInput) -> str:
         f"  - Unrealized gain/loss: {gl_sign}${data.total_unrealized_gain_loss:,.2f}\n"
         f"{daily_line}"
         "Top holdings:\n"
-        f"{holdings_lines or '  (none provided)\n'}"
+        f"{holdings_lines or default_none_provided}"
         "Allocation:\n"
-        f"{allocation_lines or '  (none provided)\n'}"
+        f"{allocation_lines or default_none_provided}"
         f"{concentration_warning}"
         "\nSummary:"
     )
