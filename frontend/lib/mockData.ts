@@ -68,5 +68,10 @@ export const MOCK_PORTFOLIO_PERFORMANCE: PortfolioPerformance = {
 export const MOCK_USER_PROFILE: UserProfile = {
   id: "guest",
   email: "guest@example.com",
+  first_name: null,
+  last_name: null,
+  username: null,
   cash_balance: 2500,
+  email_notifications_enabled: false,
+  updated_at: new Date().toISOString(),
 };
