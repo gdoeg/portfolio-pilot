@@ -13,6 +13,7 @@ type ButtonProps = Omit<
   "onDrag" | "onDragStart" | "onDragEnd"
 > &
   VariantProps<typeof buttonVariants> & {
+    className?: string
     asChild?: boolean
   }
 
@@ -25,6 +26,8 @@ function Button({
 }: ButtonProps) {
   const [mounted, setMounted] = React.useState(false)
   const classes = cn(buttonVariants({ variant, size, className }))
+  const slotProps = props as React.ComponentPropsWithoutRef<"button">
+  const motionProps = props as HTMLMotionProps<"button">
 
   React.useEffect(() => {
     setMounted(true)
@@ -39,7 +42,7 @@ function Button({
         data-variant={variant}
         data-size={size}
         className={classes}
-        {...props}
+        {...slotProps}
       />
     )
   }
@@ -52,7 +55,7 @@ function Button({
       className={classes}
       whileHover={mounted ? { y: -2, scale: 1.01 } : undefined}
       whileTap={mounted ? { scale: 0.99 } : undefined}
-      {...props}
+      {...motionProps}
     />
   )
 }
