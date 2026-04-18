@@ -24,8 +24,11 @@ logger = logging.getLogger(__name__)
 app = FastAPI(title="Portfolio Pilot API")
 
 allow_origins = [
+    "http://localhost:3000",
     "https://portfolio-pilot-neon.vercel.app",
+    "https://portfolio-pilot-git-main-gdoegs-projects.vercel.app",
     "https://portfolio-pilot-ark311p0t-gdoegs-projects.vercel.app",
+    "https://portfolio-pilot-ce33sz6hn-gdoegs-projects.vercel.app",  # 👈 ADD THIS
 ]
 
 @app.on_event("startup")
