@@ -100,9 +100,9 @@ def _fetch_finnhub(path: str, **params) -> dict:
     api_key = _get_api_key()
     url = f"{FINNHUB_BASE_URL}{path}"
     request_params = {"token": api_key, **params}
-    safe_params = {**params, "token": _mask_api_key(api_key)}
+    log_params = {k: v for k, v in params.items() if k != "token"}
 
-    logger.debug("Calling Finnhub url=%s params=%s", url, safe_params)
+    logger.debug("Calling Finnhub url=%s params=%s", url, log_params)
 
     try:
         response = requests.get(url, params=request_params, timeout=10)
@@ -124,7 +124,7 @@ def _fetch_finnhub(path: str, **params) -> dict:
     # Some endpoints include an "error" field in the payload.
     if isinstance(data, dict) and data.get("error"):
         error_msg = str(data["error"])
-        logger.warning("Finnhub error path=%s params=%s error=%s", path, safe_params, error_msg)
+        logger.warning("Finnhub error path=%s error=%s", path, error_msg)
         if "rate limit" in error_msg.lower():
             raise RateLimitError()
         raise MarketDataError(error_msg)
@@ -158,9 +158,9 @@ def _set_cached_search_results(query: str, results: list[dict]) -> None:
 def get_stock_price(symbol: str) -> Optional[float]:
     """Fetch the current stock price for *symbol* from Finnhub.
 
-    Returns the price as a float, or None if the price cannot be retrieved
-    (e.g. API error, missing key, or unknown symbol).  The caller must handle
-    the None case gracefully.
+    Returns the price as a float, or None if the symbol is not found or the
+    quote cannot be retrieved.  For other API errors (rate-limit, missing key),
+    the underlying get_stock_quote() returns a fallback price of 0.0.
     """
     try:
         quote = get_stock_quote(symbol)
@@ -206,11 +206,12 @@ def search_stock_matches(query: str) -> list[dict]:
     return results
 
 
-def get_stock_quote(symbol: str) -> Optional[dict]:
+def get_stock_quote(symbol: str) -> dict:
     """Fetch the current quote for *symbol* from Finnhub.
 
-    Returns a dict with keys ``price`` (float) and ``change`` (float), or a
-    fallback dict if the quote cannot be retrieved.
+    Returns a dict with keys ``price`` (float) and ``change`` (float).
+    On API errors or rate-limits, returns a fallback dict with zero values
+    rather than raising, except for SymbolNotFoundError which is re-raised.
 
     Quotes are cached process-wide.  A per-symbol lock ensures that at most
     one thread fetches a given symbol at a time.
@@ -236,7 +237,7 @@ def get_stock_quote(symbol: str) -> Optional[dict]:
             data = _fetch_finnhub("/quote", symbol=symbol)
             current_price = data.get("c")
 
-            if current_price is None or current_price == 0:
+            if current_price is None:
                 logger.warning("No price data returned for symbol %s. Response: %s", symbol, data)
                 raise SymbolNotFoundError(symbol)
 
@@ -315,7 +316,8 @@ def get_stock_history(symbol: str, days: int = 90) -> list[dict]:
         return list(_FALLBACK_HISTORY)
 
     if data.get("s") == "no_data" or not isinstance(data.get("t"), list):
-        raise SymbolNotFoundError(symbol)
+        logger.warning("No historical data from Finnhub for symbol %s", symbol)
+        return list(_FALLBACK_HISTORY)
 
     timestamps: list = data["t"]
     closes: list = data.get("c", [])
