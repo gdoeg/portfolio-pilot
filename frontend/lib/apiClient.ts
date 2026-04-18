@@ -5,8 +5,23 @@
  * TODO: Add request cancellation (AbortController)
  */
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "");
+
+if (!API_URL && process.env.NODE_ENV === "development") {
+  console.warn(
+    "NEXT_PUBLIC_API_URL is undefined. Frontend API requests will use relative paths until it is configured."
+  );
+}
+
+function buildApiUrl(path: string): string {
+  return `${API_URL}/api${path}`;
+}
+
+export async function getHealth() {
+  const res = await fetch(`${API_URL}/`);
+  if (!res.ok) throw new Error("Failed to fetch health");
+  return res.json();
+}
 
 // ---------------------------------------------------------------------------
 // Token helpers
@@ -50,7 +65,7 @@ export class ApiError extends Error {
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { params, ...init } = options;
 
-  let url = `${API_BASE_URL}/api${path}`;
+  let url = buildApiUrl(path);
   if (params) {
     const searchParams = new URLSearchParams(
       Object.entries(params).map(([k, v]) => [k, String(v)])
