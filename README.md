@@ -29,6 +29,10 @@ backend/    # FastAPI app (Python)
 
 ```
 
+## Requirements
+
+- **Python 3.11** is required for the backend. Python 3.12+ (including 3.14) is not yet supported due to `pydantic-core` wheel availability on deployment platforms like Render. Using Python 3.11 ensures prebuilt wheels are used and no Rust compilation is required.
+
 ## Getting Started
 
 - Frontend: See `frontend/` for Next.js setup
