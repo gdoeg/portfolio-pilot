@@ -8,7 +8,10 @@ import { Slot } from "radix-ui"
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/buttonVariants"
 
-type ButtonProps = HTMLMotionProps<"button"> &
+type ButtonProps = Omit<
+  HTMLMotionProps<"button">,
+  "onDrag" | "onDragStart" | "onDragEnd"
+> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
   }
