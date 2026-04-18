@@ -2,11 +2,16 @@
 
 import * as React from "react"
 import { type VariantProps } from "class-variance-authority"
-import { motion } from "framer-motion"
+import { motion, type HTMLMotionProps } from "framer-motion"
 import { Slot } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/buttonVariants"
+
+type ButtonProps = HTMLMotionProps<"button"> &
+  VariantProps<typeof buttonVariants> & {
+    asChild?: boolean
+  }
 
 function Button({
   className,
@@ -14,10 +19,7 @@ function Button({
   size = "default",
   asChild = false,
   ...props
-}: React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & {
-    asChild?: boolean
-  }) {
+}: ButtonProps) {
   const [mounted, setMounted] = React.useState(false)
   const classes = cn(buttonVariants({ variant, size, className }))
 
@@ -53,4 +55,5 @@ function Button({
 }
 
 export { Button, buttonVariants }
+export type { ButtonProps }
 export default Button
