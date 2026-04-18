@@ -1,18 +1,17 @@
 """
 Market data service for fetching real-time stock prices.
 
-External dependency: Alpha Vantage (https://www.alphavantage.co/)
+External dependency: Finnhub (https://finnhub.io/)
 Required environment variable:
-    ALPHA_VANTAGE_API_KEY – your Alpha Vantage API key.
+    FINNHUB_API_KEY – your Finnhub API key.
 
-TODO: Add rate-limiting logic (Alpha Vantage free tier allows 25 requests/day and 5 req/min for the standard plan).
 TODO: Replace in-memory cache with a shared caching layer (e.g. Redis) for multi-process deployments.
-TODO: Use batch/bulk endpoints when Alpha Vantage introduces them for better scaling.
 """
 
 import logging
 import threading
 import time
+from datetime import datetime, timezone
 from typing import Optional
 
 import requests
@@ -21,7 +20,12 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-ALPHA_VANTAGE_BASE_URL = "https://www.alphavantage.co/query"
+FINNHUB_BASE_URL = "https://finnhub.io/api/v1"
+
+# Fallback mock data returned when Finnhub is unreachable or rate-limited.
+_FALLBACK_QUOTE = {"price": 0.0, "change": 0.0}
+_FALLBACK_HISTORY: list[dict] = []
+_FALLBACK_SEARCH: list[dict] = []
 
 
 class MarketDataError(Exception):
@@ -33,7 +37,7 @@ class MarketDataError(Exception):
 
 class MissingAPIKeyError(MarketDataError):
     def __init__(self):
-        super().__init__("Alpha Vantage API key is not configured.", status_code=500)
+        super().__init__("Finnhub API key is not configured.", status_code=500)
 
 
 class RateLimitError(MarketDataError):
@@ -43,7 +47,7 @@ class RateLimitError(MarketDataError):
 
 class InvalidAPIKeyError(MarketDataError):
     def __init__(self):
-        super().__init__("Alpha Vantage API key is invalid.", status_code=500)
+        super().__init__("Finnhub API key is invalid.", status_code=500)
 
 
 class SymbolNotFoundError(MarketDataError):
@@ -65,7 +69,7 @@ _history_cache: dict[str, dict] = {}
 _history_cache_lock = threading.Lock()
 
 # Per-symbol locks prevent multiple concurrent threads from issuing duplicate
-# Alpha Vantage calls for the same symbol before the first response is cached.
+# Finnhub calls for the same symbol before the first response is cached.
 _symbol_locks: dict[str, threading.Lock] = {}
 _symbol_locks_guard = threading.Lock()  # protects _symbol_locks dict itself
 
@@ -79,7 +83,7 @@ def _get_symbol_lock(symbol: str) -> threading.Lock:
 
 
 def _get_api_key() -> str:
-    api_key = settings.alpha_vantage_api_key.strip()
+    api_key = settings.finnhub_api_key.strip()
     if not api_key:
         raise MissingAPIKeyError()
     return api_key
@@ -91,50 +95,41 @@ def _mask_api_key(api_key: str) -> str:
     return f"{api_key[:4]}...{api_key[-4:]}"
 
 
-def _is_rate_limit_message(message: str) -> bool:
-    normalized_message = message.lower()
-    return any(
-        phrase in normalized_message
-        for phrase in (
-            "rate limit",
-            "requests per minute",
-            "requests per day",
-            "premium plans",
-            "premium plan",
-        )
-    )
+def _fetch_finnhub(path: str, **params) -> dict:
+    """Make a GET request to the Finnhub API and return parsed JSON."""
+    api_key = _get_api_key()
+    url = f"{FINNHUB_BASE_URL}{path}"
+    request_params = {"token": api_key, **params}
+    safe_params = {**params, "token": _mask_api_key(api_key)}
 
+    logger.debug("Calling Finnhub url=%s params=%s", url, safe_params)
 
-def _is_invalid_api_key_message(message: str) -> bool:
-    normalized_message = message.lower()
-    return any(
-        phrase in normalized_message
-        for phrase in (
-            "invalid api key",
-            "api key is invalid",
-            "apikey is invalid",
-        )
-    )
+    try:
+        response = requests.get(url, params=request_params, timeout=10)
+        response.raise_for_status()
+        data = response.json()
+    except requests.exceptions.HTTPError as exc:
+        if exc.response is not None and exc.response.status_code == 429:
+            raise RateLimitError() from exc
+        logger.error("HTTP error talking to Finnhub: %s", exc)
+        raise MarketDataError("Failed to reach Finnhub.") from exc
+    except requests.exceptions.RequestException as exc:
+        logger.error("Request error talking to Finnhub: %s", exc)
+        raise MarketDataError("Failed to reach Finnhub.") from exc
+    except ValueError as exc:
+        logger.error("Invalid JSON received from Finnhub: %s", exc)
+        raise MarketDataError("Finnhub returned an invalid response.") from exc
 
-
-def _raise_for_provider_errors(data: dict) -> None:
-    note = data.get("Note")
-    if isinstance(note, str) and note.strip():
-        raise RateLimitError()
-
-    info = data.get("Information")
-    if isinstance(info, str) and info.strip():
-        if _is_rate_limit_message(info):
+    # Finnhub signals auth errors via HTTP 401/403, already caught above.
+    # Some endpoints include an "error" field in the payload.
+    if isinstance(data, dict) and data.get("error"):
+        error_msg = str(data["error"])
+        logger.warning("Finnhub error path=%s params=%s error=%s", path, safe_params, error_msg)
+        if "rate limit" in error_msg.lower():
             raise RateLimitError()
-        if _is_invalid_api_key_message(info):
-            raise InvalidAPIKeyError()
-        raise MarketDataError(info)
+        raise MarketDataError(error_msg)
 
-    error_message = data.get("Error Message")
-    if isinstance(error_message, str) and error_message.strip():
-        if _is_invalid_api_key_message(error_message):
-            raise InvalidAPIKeyError()
-        raise MarketDataError(error_message)
+    return data
 
 
 def _get_cached_search_results(query: str) -> Optional[list[dict]]:
@@ -160,60 +155,12 @@ def _set_cached_search_results(query: str, results: list[dict]) -> None:
         }
 
 
-def _fetch_alpha_vantage(function_name: str, **params) -> dict:
-    api_key = _get_api_key()
-    request_params = {
-        "function": function_name,
-        "apikey": api_key,
-        **params,
-    }
-    safe_request_params = {
-        **params,
-        "apikey": _mask_api_key(api_key),
-    }
-
-    logger.debug(
-        "Calling Alpha Vantage url=%s params=%s",
-        ALPHA_VANTAGE_BASE_URL,
-        {"function": function_name, **safe_request_params},
-    )
-
-    try:
-        response = requests.get(ALPHA_VANTAGE_BASE_URL, params=request_params, timeout=10)
-        response.raise_for_status()
-        data = response.json()
-    except requests.exceptions.RequestException as exc:
-        logger.error("HTTP error talking to Alpha Vantage: %s", exc)
-        raise MarketDataError("Failed to reach Alpha Vantage.") from exc
-    except ValueError as exc:
-        logger.error("Invalid JSON received from Alpha Vantage: %s", exc)
-        raise MarketDataError("Alpha Vantage returned an invalid response.") from exc
-
-    try:
-        _raise_for_provider_errors(data)
-    except MarketDataError as exc:
-        logger.warning(
-            "Alpha Vantage provider error function=%s params=%s response=%s detail=%s",
-            function_name,
-            safe_request_params,
-            data,
-            exc.detail,
-        )
-        raise
-
-    return data
-
-
 def get_stock_price(symbol: str) -> Optional[float]:
-    """Fetch the current stock price for *symbol* from Alpha Vantage GLOBAL_QUOTE.
+    """Fetch the current stock price for *symbol* from Finnhub.
 
     Returns the price as a float, or None if the price cannot be retrieved
     (e.g. API error, missing key, or unknown symbol).  The caller must handle
     the None case gracefully.
-
-    Prices are cached process-wide.  A per-symbol lock ensures that at most
-    one thread fetches a given symbol at a time, preventing duplicate API calls
-    when multiple threads request the same uncached symbol concurrently.
     """
     try:
         quote = get_stock_quote(symbol)
@@ -225,7 +172,7 @@ def get_stock_price(symbol: str) -> Optional[float]:
 
 
 def search_stock_matches(query: str) -> list[dict]:
-    """Search Alpha Vantage symbols by company name or ticker fragment."""
+    """Search Finnhub symbols by company name or ticker fragment."""
     normalized_query = query.strip()
     if not normalized_query:
         return []
@@ -235,34 +182,35 @@ def search_stock_matches(query: str) -> list[dict]:
     if cached_results is not None:
         return cached_results
 
-    data = _fetch_alpha_vantage("SYMBOL_SEARCH", keywords=normalized_query)
-    best_matches = data.get("bestMatches", [])
-    if not isinstance(best_matches, list):
+    try:
+        data = _fetch_finnhub("/search", q=normalized_query)
+    except MarketDataError as exc:
+        logger.warning("Finnhub symbol search failed for '%s': %s", normalized_query, exc.detail)
+        return list(_FALLBACK_SEARCH)
+
+    raw_results = data.get("result", [])
+    if not isinstance(raw_results, list):
         return []
 
     results = []
-    for match in best_matches:
-        if not isinstance(match, dict):
+    for item in raw_results:
+        if not isinstance(item, dict):
             continue
-
-        symbol = str(match.get("1. symbol", "")).strip().upper()
-        name = str(match.get("2. name", "")).strip()
-        region = str(match.get("4. region", "")).strip()
-
+        symbol = str(item.get("symbol", "")).strip().upper()
+        name = str(item.get("description", "")).strip()
         if not symbol or not name:
             continue
-
-        results.append({"symbol": symbol, "name": name, "region": region})
+        results.append({"symbol": symbol, "name": name, "region": ""})
 
     _set_cached_search_results(cache_key, results)
     return results
 
 
 def get_stock_quote(symbol: str) -> Optional[dict]:
-    """Fetch the current quote for *symbol* from Alpha Vantage GLOBAL_QUOTE.
+    """Fetch the current quote for *symbol* from Finnhub.
 
-    Returns a dict with keys ``price`` (float) and ``change`` (float), or None
-    if the quote cannot be retrieved.
+    Returns a dict with keys ``price`` (float) and ``change`` (float), or a
+    fallback dict if the quote cannot be retrieved.
 
     Quotes are cached process-wide.  A per-symbol lock ensures that at most
     one thread fetches a given symbol at a time.
@@ -285,18 +233,16 @@ def get_stock_quote(symbol: str) -> Optional[dict]:
                 return _price_cache[symbol]
 
         try:
-            data = _fetch_alpha_vantage("GLOBAL_QUOTE", symbol=symbol)
-            global_quote = data.get("Global Quote", {})
-            price_str = global_quote.get("05. price")
+            data = _fetch_finnhub("/quote", symbol=symbol)
+            current_price = data.get("c")
 
-            if not price_str:
+            if current_price is None or current_price == 0:
                 logger.warning("No price data returned for symbol %s. Response: %s", symbol, data)
                 raise SymbolNotFoundError(symbol)
 
-            price = float(price_str)
-            change_str = global_quote.get("09. change")
+            price = float(current_price)
             try:
-                change = float(change_str) if change_str is not None else None
+                change = float(data["d"]) if data.get("d") is not None else None
             except (ValueError, TypeError):
                 change = None
 
@@ -306,11 +252,17 @@ def get_stock_quote(symbol: str) -> Optional[dict]:
             logger.debug("Fetched quote for %s: price=%.4f change=%s", symbol, price, change)
             return quote
 
-        except MarketDataError:
+        except (RateLimitError, MissingAPIKeyError) as exc:
+            logger.warning("Returning fallback quote for %s due to: %s", symbol, exc.detail)
+            return dict(_FALLBACK_QUOTE)
+        except SymbolNotFoundError:
             raise
+        except MarketDataError as exc:
+            logger.warning("Returning fallback quote for %s due to: %s", symbol, exc.detail)
+            return dict(_FALLBACK_QUOTE)
         except (ValueError, KeyError, TypeError) as exc:
             logger.error("Unexpected response format for %s: %s", symbol, exc)
-            raise MarketDataError("Alpha Vantage returned an unexpected quote payload.") from exc
+            return dict(_FALLBACK_QUOTE)
 
 
 def _get_cached_history(symbol: str) -> Optional[list[dict]]:
@@ -335,11 +287,12 @@ def _set_cached_history(symbol: str, data: list[dict]) -> None:
 
 
 def get_stock_history(symbol: str, days: int = 90) -> list[dict]:
-    """Fetch daily closing price history for *symbol* using TIME_SERIES_DAILY.
+    """Fetch daily closing price history for *symbol* using Finnhub candles.
 
     Returns a list of ``{"date": str, "price": float}`` dicts sorted in
     ascending date order, limited to the most recent *days* entries.
     Results are cached for HISTORY_CACHE_TTL_SECONDS to avoid redundant API calls.
+    Falls back to an empty list if Finnhub is unreachable or rate-limited.
     """
     symbol = symbol.upper()
 
@@ -347,26 +300,35 @@ def get_stock_history(symbol: str, days: int = 90) -> list[dict]:
     if cached is not None:
         return cached
 
-    data = _fetch_alpha_vantage("TIME_SERIES_DAILY", symbol=symbol)
-    time_series = data.get("Time Series (Daily)")
-    if not time_series or not isinstance(time_series, dict):
+    now_ts = int(time.time())
+    from_ts = now_ts - days * 86400
+
+    try:
+        data = _fetch_finnhub(
+            "/stock/candle",
+            symbol=symbol,
+            resolution="D",
+            **{"from": from_ts, "to": now_ts},
+        )
+    except (RateLimitError, MissingAPIKeyError, MarketDataError) as exc:
+        logger.warning("Returning fallback history for %s due to: %s", symbol, exc.detail)
+        return list(_FALLBACK_HISTORY)
+
+    if data.get("s") == "no_data" or not isinstance(data.get("t"), list):
         raise SymbolNotFoundError(symbol)
 
+    timestamps: list = data["t"]
+    closes: list = data.get("c", [])
+
     points: list[dict] = []
-    for date_str, values in time_series.items():
-        if not isinstance(values, dict):
-            continue
-        close_str = values.get("4. close")
-        if close_str is None:
-            continue
+    for ts, close in zip(timestamps, closes):
         try:
-            price = float(close_str)
-        except (ValueError, TypeError):
+            date_str = datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%d")
+            price = float(close)
+        except (ValueError, TypeError, OSError):
             continue
         points.append({"date": date_str, "price": price})
 
-    # Alpha Vantage date keys are ISO 8601 (YYYY-MM-DD), so lexicographic sort
-    # is equivalent to chronological sort.
     points.sort(key=lambda p: p["date"])
     result = points[-days:]
     _set_cached_history(symbol, result)

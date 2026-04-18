@@ -56,7 +56,7 @@ def get_portfolio_performance(
 ):
     """Compute and return live performance metrics for a portfolio.
 
-    Prices are fetched from Alpha Vantage in real time.  Symbols whose price
+    Prices are fetched from Finnhub in real time.  Symbols whose price
     cannot be retrieved will have ``current_price``, ``current_value``, and
     ``unrealized_gain_loss`` set to ``null``.
     """

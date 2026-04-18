@@ -36,11 +36,11 @@ def on_startup() -> None:
     """Initialize optional services without preventing API startup."""
     logger.info("App is initializing")
     logger.info(
-        "Environment presence: DATABASE_URL=%s SECRET_KEY=%s GROQ_API_KEY=%s ALPHA_VANTAGE_API_KEY=%s EMAIL_API_KEY=%s",
+        "Environment presence: DATABASE_URL=%s SECRET_KEY=%s GROQ_API_KEY=%s FINNHUB_API_KEY=%s EMAIL_API_KEY=%s",
         bool(os.getenv("DATABASE_URL")),
         bool(os.getenv("SECRET_KEY")),
         bool(os.getenv("GROQ_API_KEY")),
-        bool(os.getenv("ALPHA_VANTAGE_API_KEY")),
+        bool(os.getenv("FINNHUB_API_KEY")),
         bool(os.getenv("EMAIL_API_KEY")),
     )
     logger.info("Registered tables: %s", list(Base.metadata.tables.keys()))

@@ -45,7 +45,7 @@ def get_stock_history_route(symbol: str):
 
 @router.get("/{symbol}", response_model=StockQuoteResponse)
 def get_stock(symbol: str):
-    """Fetch current price and change for a given stock symbol via Alpha Vantage."""
+    """Fetch current price and change for a given stock symbol via Finnhub."""
     symbol = symbol.upper().strip()
     try:
         quote = get_stock_quote(symbol)
