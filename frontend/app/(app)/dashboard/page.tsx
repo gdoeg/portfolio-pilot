@@ -268,6 +268,7 @@ export default function DashboardPage() {
             data={portfolioChartData}
             isLoading={isLoading || isLoadingChart}
             error={chartError}
+            initialRange="1W"
           />
         </div>
         <div className="h-full w-full">

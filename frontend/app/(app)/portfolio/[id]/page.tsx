@@ -226,6 +226,7 @@ export default function PortfolioDetailPage() {
             data={chartData}
             isLoading={isLoadingChart}
             error={chartError}
+            initialRange="1W"
           />
         </div>
         <AllocationChart data={allocationData} />

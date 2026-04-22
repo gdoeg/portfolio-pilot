@@ -18,6 +18,7 @@ interface PortfolioChartProps {
   title?: string;
   isLoading?: boolean;
   error?: string | null;
+  initialRange?: TimeRange;
 }
 
 type TimeRange = "1W" | "1M" | "3M" | "1Y";
@@ -44,8 +45,9 @@ export default function PortfolioChart({
   title = "Portfolio Value",
   isLoading = false,
   error = null,
+  initialRange = "1Y",
 }: PortfolioChartProps) {
-  const [selectedRange, setSelectedRange] = useState<TimeRange>("1Y");
+  const [selectedRange, setSelectedRange] = useState<TimeRange>(initialRange);
 
   const normalizedData = useMemo(() => {
     return data
