@@ -245,7 +245,7 @@ def _build_fallback_summary(data: PortfolioInsightInput) -> str:
 _BUY_KEYWORDS = {"buy", "purchase", "invest", "add", "pick", "recommend", "should i get"}
 _RISK_KEYWORDS = {"risk", "risky", "volatile", "volatility", "safe", "exposure", "danger"}
 _REBALANCE_KEYWORDS = {"rebalance", "diversif", "balanced", "allocation", "spread", "overweight", "underweight"}
-_TRADE_ACTION_PATTERN = re.compile(r"TRADE_ACTION:\s*(\{.*\})\s*$", re.DOTALL)
+_TRADE_ACTION_PATTERN = re.compile(r"TRADE_ACTION:\s*(\{.*?\})\.?\s*$", re.DOTALL)
 _TRADE_REQUEST_PATTERNS = [
     re.compile(r"\b(?P<action>buy|sell)\s+(?P<quantity>\d+)\s+(?:shares?\s+of\s+)?(?P<symbol>[A-Za-z]{1,10})\b", re.IGNORECASE),
     re.compile(r"\b(?P<action>buy|sell)\s+(?P<symbol>[A-Za-z]{1,10})\s+(?P<quantity>\d+)\s+shares?\b", re.IGNORECASE),
@@ -429,7 +429,7 @@ def _build_copilot_messages(
                 "avoid generic disclaimers, and do not invent figures. "
                 "If the user explicitly instructs you to execute a trade and clearly specifies buy or sell, "
                 "a stock symbol, and a whole-share quantity, append one final line in exactly this format: "
-                'TRADE_ACTION: {"action":"buy","symbol":"AAPL","quantity":10}. '
+                'TRADE_ACTION: {"action":"buy","symbol":"AAPL","quantity":10} '
                 "Do not include TRADE_ACTION for analysis-only questions.\n\n"
                 f"{_build_portfolio_context(data)}"
             ),

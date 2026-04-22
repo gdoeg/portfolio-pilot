@@ -1,9 +1,12 @@
 """
 Market data service for fetching real-time stock prices.
 
-External dependency: Finnhub (https://finnhub.io/)
+External dependencies:
+    - Finnhub (https://finnhub.io/) for quotes and symbol search
+    - Alpha Vantage (https://www.alphavantage.co/) for daily history
 Required environment variable:
     FINNHUB_API_KEY – your Finnhub API key.
+    ALPHA_VANTAGE_API_KEY – your Alpha Vantage API key.
 
 TODO: Replace in-memory cache with a shared caching layer (e.g. Redis) for multi-process deployments.
 """
@@ -21,6 +24,7 @@ from app.core.config import settings
 logger = logging.getLogger(__name__)
 
 FINNHUB_BASE_URL = "https://finnhub.io/api/v1"
+ALPHA_VANTAGE_BASE_URL = "https://www.alphavantage.co/query"
 
 # Fallback mock data returned when Finnhub is unreachable or rate-limited.
 _FALLBACK_QUOTE = {"price": 0.0, "change": 0.0}
@@ -64,7 +68,7 @@ SEARCH_CACHE_TTL_SECONDS = 300
 _search_cache: dict[str, dict] = {}
 _search_cache_lock = threading.Lock()
 
-HISTORY_CACHE_TTL_SECONDS = 3600  # daily data updates once per day; 1-hour TTL is sufficient
+HISTORY_CACHE_TTL_SECONDS = 300
 _history_cache: dict[str, dict] = {}
 _history_cache_lock = threading.Lock()
 
@@ -89,6 +93,10 @@ def _get_api_key() -> str:
     return api_key
 
 
+def _get_alpha_vantage_api_key() -> str:
+    return settings.alpha_vantage_api_key.strip()
+
+
 def _mask_api_key(api_key: str) -> str:
     if len(api_key) <= 8:
         return "***"
@@ -102,15 +110,33 @@ def _fetch_finnhub(path: str, **params) -> dict:
     request_params = {"token": api_key, **params}
     log_params = {k: v for k, v in params.items() if k != "token"}
 
-    logger.debug("Calling Finnhub url=%s params=%s", url, log_params)
+    logger.debug(
+        "Calling Finnhub url=%s token=%s params=%s",
+        url,
+        _mask_api_key(api_key),
+        log_params,
+    )
 
     try:
         response = requests.get(url, params=request_params, timeout=10)
         response.raise_for_status()
         data = response.json()
     except requests.exceptions.HTTPError as exc:
-        if exc.response is not None and exc.response.status_code == 429:
-            raise RateLimitError() from exc
+        if exc.response is not None:
+            if exc.response.status_code == 429:
+                raise RateLimitError() from exc
+            if exc.response.status_code in {401, 403}:
+                logger.warning(
+                    "Finnhub denied request path=%s token=%s status=%s body=%s",
+                    path,
+                    _mask_api_key(api_key),
+                    exc.response.status_code,
+                    exc.response.text[:300],
+                )
+                raise MarketDataError(
+                    "Finnhub denied access to this resource. Confirm your API key has candle-history access.",
+                    status_code=502,
+                ) from exc
         logger.error("HTTP error talking to Finnhub: %s", exc)
         raise MarketDataError("Failed to reach Finnhub.") from exc
     except requests.exceptions.RequestException as exc:
@@ -287,13 +313,63 @@ def _set_cached_history(symbol: str, data: list[dict]) -> None:
         }
 
 
+def _fetch_alpha_vantage_daily_series(symbol: str) -> dict:
+    """Fetch Alpha Vantage daily series payload for *symbol*.
+
+    Returns the raw "Time Series (Daily)" mapping, or an empty dict on any
+    provider/network/parsing issue.
+    """
+    api_key = _get_alpha_vantage_api_key()
+    if not api_key:
+        logger.warning("ALPHA_VANTAGE_API_KEY is not configured; returning empty history for %s", symbol)
+        return {}
+
+    params = {
+        "function": "TIME_SERIES_DAILY",
+        "symbol": symbol,
+        "apikey": api_key,
+    }
+
+    try:
+        response = requests.get(ALPHA_VANTAGE_BASE_URL, params=params, timeout=10)
+        response.raise_for_status()
+        payload = response.json()
+    except requests.exceptions.RequestException as exc:
+        logger.warning("Alpha Vantage history request failed for %s: %s", symbol, exc)
+        return {}
+    except ValueError as exc:
+        logger.warning("Alpha Vantage history returned invalid JSON for %s: %s", symbol, exc)
+        return {}
+
+    if not isinstance(payload, dict):
+        return {}
+
+    if payload.get("Error Message"):
+        logger.warning("Alpha Vantage returned an error for %s: %s", symbol, payload.get("Error Message"))
+        return {}
+
+    if payload.get("Note") or payload.get("Information"):
+        logger.warning(
+            "Alpha Vantage returned a note/info for %s: %s",
+            symbol,
+            payload.get("Note") or payload.get("Information"),
+        )
+        return {}
+
+    series = payload.get("Time Series (Daily)")
+    if not isinstance(series, dict):
+        return {}
+
+    return series
+
+
 def get_stock_history(symbol: str, days: int = 90) -> list[dict]:
-    """Fetch daily closing price history for *symbol* using Finnhub candles.
+    """Fetch daily closing price history for *symbol* using Alpha Vantage.
 
     Returns a list of ``{"date": str, "price": float}`` dicts sorted in
     ascending date order, limited to the most recent *days* entries.
     Results are cached for HISTORY_CACHE_TTL_SECONDS to avoid redundant API calls.
-    Falls back to an empty list if Finnhub is unreachable or rate-limited.
+    On provider failures or missing data, returns an empty list.
     """
     symbol = symbol.upper()
 
@@ -301,38 +377,37 @@ def get_stock_history(symbol: str, days: int = 90) -> list[dict]:
     if cached is not None:
         return cached
 
-    now_ts = int(time.time())
-    from_ts = now_ts - days * 86400
-
-    try:
-        data = _fetch_finnhub(
-            "/stock/candle",
-            symbol=symbol,
-            resolution="D",
-            **{"from": from_ts, "to": now_ts},
-        )
-    except (RateLimitError, MissingAPIKeyError, MarketDataError) as exc:
-        logger.warning("Returning fallback history for %s due to: %s", symbol, exc.detail)
+    series = _fetch_alpha_vantage_daily_series(symbol)
+    if not series:
         return list(_FALLBACK_HISTORY)
 
-    if data.get("s") == "no_data" or not isinstance(data.get("t"), list):
-        logger.warning("No historical data from Finnhub for symbol %s", symbol)
-        return list(_FALLBACK_HISTORY)
-
-    timestamps: list = data["t"]
-    closes: list = data.get("c", [])
-
-    points: list[dict] = []
-    for ts, close in zip(timestamps, closes):
-        try:
-            date_str = datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%d")
-            price = float(close)
-        except (ValueError, TypeError, OSError):
+    normalized_points: list[dict] = []
+    for date_str, values in series.items():
+        if not isinstance(values, dict):
             continue
-        points.append({"date": date_str, "price": price})
 
-    points.sort(key=lambda p: p["date"])
-    result = points[-days:]
+        try:
+            timestamp_ms = int(
+                datetime.strptime(date_str, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp() * 1000
+            )
+            price = float(values["4. close"])
+        except (KeyError, ValueError, TypeError):
+            continue
+
+        normalized_points.append({"timestamp": timestamp_ms, "price": price})
+
+    normalized_points.sort(key=lambda point: point["timestamp"])
+    normalized_points = normalized_points[-days:]
+
+    # Keep API response compatible with existing frontend contract.
+    result = [
+        {
+            "date": datetime.fromtimestamp(point["timestamp"] / 1000, tz=timezone.utc).strftime("%Y-%m-%d"),
+            "price": point["price"],
+        }
+        for point in normalized_points
+    ]
+
     _set_cached_history(symbol, result)
     return result
 

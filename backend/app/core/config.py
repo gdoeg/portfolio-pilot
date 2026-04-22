@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 30
 
     finnhub_api_key: str = ""
+    alpha_vantage_api_key: str = ""
 
     # AI provider settings.
     ai_provider: str = "groq"

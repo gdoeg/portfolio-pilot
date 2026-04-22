@@ -7,10 +7,14 @@ Main entry point for the FastAPI application.
 import logging
 import os
 
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import ai, auth, portfolios, stocks, transactions, users, watchlist as watchlist_routes
 from app.api.routes import alerts as alerts_routes
+
+load_dotenv()
+
 from app.core.config import settings
 from app.core.database import Base, engine, ensure_runtime_schema
 from app.models import user, portfolio, transaction, watchlist, watchlist_item, ai_conversation, alert
