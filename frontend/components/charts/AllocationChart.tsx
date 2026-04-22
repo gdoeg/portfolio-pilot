@@ -31,7 +31,11 @@ export default function AllocationChart({ data = PLACEHOLDER_DATA }: AllocationC
       </CardHeader>
 
       <CardContent className="space-y-3 px-4 pb-4 md:space-y-4 md:px-6 md:pb-6 2xl:space-y-5 2xl:px-8 2xl:pb-8">
-        {data.map((item) => (
+        {data.length === 0 ? (
+          <div className="flex min-h-[120px] items-center justify-center text-sm text-slate-500">
+            No allocation data
+          </div>
+        ) : data.map((item) => (
           <div key={item.label} className="h-full w-full">
             <div className="mb-2 flex justify-between text-xs uppercase tracking-[0.16em] md:text-sm 2xl:text-sm">
               <span className="text-slate-300">{item.label}</span>

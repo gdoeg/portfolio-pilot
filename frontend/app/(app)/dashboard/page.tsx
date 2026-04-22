@@ -10,10 +10,11 @@ import TransactionForm from "@/components/transactions/TransactionForm";
 import { DollarSign, Landmark, Trophy, Wallet } from "lucide-react";
 
 import { FadeIn, FadeInStagger } from "@/components/ui/motion";
-import { auth, portfolios, Portfolio, PortfolioPerformance, HoldingPerformance, UserProfile } from "@/lib/apiClient";
+import { auth, portfolios, Portfolio, PortfolioPerformance, HoldingPerformance, UserProfile, transactions } from "@/lib/apiClient";
 import { MOCK_PORTFOLIO, MOCK_PORTFOLIO_PERFORMANCE, MOCK_USER_PROFILE } from "@/lib/mockData";
 import { useAuth } from "@/context/AuthContext";
 import GuestBanner from "@/components/layout/GuestBanner";
+import { buildPortfolioPerformanceSeries, PortfolioValuePoint } from "@/lib/portfolioPerformance";
 
 function fmtUsd(value: number | null): string {
   if (value === null) return "$—";
@@ -30,6 +31,9 @@ export default function DashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isCreatingPortfolio, setIsCreatingPortfolio] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [chartError, setChartError] = useState<string | null>(null);
+  const [portfolioChartData, setPortfolioChartData] = useState<PortfolioValuePoint[]>([]);
+  const [isLoadingChart, setIsLoadingChart] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   const nextPortfolioName = portfolioList.length === 0
@@ -79,6 +83,55 @@ export default function DashboardPage() {
   useEffect(() => {
     fetchData();
   }, [fetchData, refreshKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadPortfolioChart() {
+      if (!isAuthenticated || portfolioList.length === 0) {
+        if (!cancelled) {
+          setPortfolioChartData([]);
+          setChartError(null);
+          setIsLoadingChart(false);
+        }
+        return;
+      }
+
+      setIsLoadingChart(true);
+      setChartError(null);
+
+      try {
+        const portfolioTransactions = await transactions.list();
+        const chartSeries = await buildPortfolioPerformanceSeries(
+          portfolioTransactions.map((tx) => ({
+            symbol: tx.symbol,
+            quantity: tx.quantity,
+            type: tx.transaction_type,
+            date: tx.transaction_date,
+          }))
+        );
+
+        if (!cancelled) {
+          setPortfolioChartData(chartSeries);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setChartError(err instanceof Error ? err.message : "Failed to load portfolio chart.");
+          setPortfolioChartData([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoadingChart(false);
+        }
+      }
+    }
+
+    void loadPortfolioChart();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, portfolioList.length, performancesByPortfolioId]);
 
   const handleTransactionSuccess = useCallback(() => {
     setRefreshKey((k) => k + 1);
@@ -211,7 +264,11 @@ export default function DashboardPage() {
 
       <div className="grid gap-3 sm:gap-3 lg:grid-cols-3 lg:gap-3 2xl:gap-5">
         <div className="h-full w-full lg:col-span-2">
-          <PortfolioChart />
+          <PortfolioChart
+            data={portfolioChartData}
+            isLoading={isLoading || isLoadingChart}
+            error={chartError}
+          />
         </div>
         <div className="h-full w-full">
           <AllocationChart />
