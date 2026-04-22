@@ -10,7 +10,8 @@ from app.services.market_data import MarketDataError, get_stock_history, get_sto
 router = APIRouter()
 limiter = Limiter(key_func=get_remote_address)
 
-# Validate stock symbols: 1–10 uppercase letters/digits plus common ticker characters
+# Validate stock symbols: accepts 1–10 letters (upper or lower), digits, and common ticker characters (.^-)
+# Inputs are normalized to uppercase after validation.
 SYMBOL_PATTERN = r"^[A-Za-z0-9.\^-]{1,10}$"
 
 
