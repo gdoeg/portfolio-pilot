@@ -10,6 +10,9 @@ import os
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 from app.api.routes import ai, auth, portfolios, stocks, transactions, users, watchlist as watchlist_routes
 from app.api.routes import alerts as alerts_routes
 
@@ -27,6 +30,11 @@ logger = logging.getLogger(__name__)
 # Create FastAPI app instance
 app = FastAPI(title="Portfolio Pilot API")
 
+# Rate limiter (IP-based)
+limiter = Limiter(key_func=get_remote_address)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
 allow_origins = [
     "http://localhost:3000",
     "https://portfolio-pilot-neon.vercel.app",
@@ -39,6 +47,13 @@ allow_origins = [
 def on_startup() -> None:
     """Initialize optional services without preventing API startup."""
     logger.info("App is initializing")
+
+    if settings.secret_key == "dev-secret":
+        logger.warning(
+            "SECURITY WARNING: Using default dev SECRET_KEY. "
+            "Set the SECRET_KEY environment variable before deploying to production."
+        )
+
     logger.info(
         "Environment presence: DATABASE_URL=%s SECRET_KEY=%s GROQ_API_KEY=%s FINNHUB_API_KEY=%s EMAIL_API_KEY=%s",
         bool(os.getenv("DATABASE_URL")),
