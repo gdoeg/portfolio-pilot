@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/Input";
 import { FadeIn } from "@/components/ui/motion";
 import { portfolios, Portfolio, PortfolioPerformance, transactions } from "@/lib/apiClient";
 import { buildPortfolioPerformanceSeries, PortfolioValuePoint } from "@/lib/portfolioPerformance";
+import { getUserFriendlyError } from "@/lib/errors";
 
 const ALLOCATION_COLORS = [
   "#10b981",
@@ -53,7 +54,8 @@ export default function PortfolioDetailPage() {
       setPortfolio(portfolioList.find((p) => p.id === id) ?? null);
       setPerformance(perf);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load portfolio");
+      console.error("Failed to load portfolio details", err);
+      setError(getUserFriendlyError(err, "Failed to load portfolio."));
     } finally {
       setIsLoading(false);
     }
@@ -94,7 +96,8 @@ export default function PortfolioDetailPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setChartError(err instanceof Error ? err.message : "Failed to load portfolio chart.");
+          console.error("Failed to load portfolio chart", err);
+          setChartError(getUserFriendlyError(err, "Failed to load portfolio chart."));
           setChartData([]);
         }
       } finally {

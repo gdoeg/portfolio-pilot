@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/Input";
 import { FadeIn } from "@/components/ui/motion";
 import { useAuth } from "@/context/AuthContext";
 import { users } from "@/lib/apiClient";
+import { getUserFriendlyError } from "@/lib/errors";
 
 type SettingsFormState = {
   first_name: string;
@@ -159,7 +160,8 @@ export default function SettingsPage() {
       });
       setSuccess("Profile updated successfully.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update your profile.");
+      console.error("Failed to update profile", err);
+      setError(getUserFriendlyError(err, "Failed to update your profile."));
     } finally {
       setIsSaving(false);
     }

@@ -8,6 +8,7 @@ import { FadeIn, FadeInStagger } from "@/components/ui/motion";
 import { portfolios, Portfolio, ApiError } from "@/lib/apiClient";
 import { useAuth } from "@/context/AuthContext";
 import GuestBanner from "@/components/layout/GuestBanner";
+import { getUserFriendlyError } from "@/lib/errors";
 
 export default function PortfolioPage() {
   const { token, user } = useAuth();
@@ -35,7 +36,8 @@ export default function PortfolioPage() {
       if (err instanceof ApiError && err.status === 401) {
         setPortfolioList([]);
       } else {
-        setError(err instanceof Error ? err.message : "Failed to load portfolios");
+        console.error("Failed to load portfolios", err);
+        setError(getUserFriendlyError(err, "Failed to load portfolios."));
       }
     } finally {
       setIsLoading(false);
@@ -58,7 +60,8 @@ export default function PortfolioPage() {
       await portfolios.create(nextPortfolioName);
       await fetchPortfolios();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create portfolio");
+      console.error("Failed to create portfolio", err);
+      setError(getUserFriendlyError(err, "Failed to create portfolio."));
     } finally {
       setIsCreatingPortfolio(false);
     }

@@ -14,6 +14,7 @@ import {
 import { Input } from "@/components/ui/Input";
 import { FadeIn } from "@/components/ui/motion";
 import { useAuth } from "@/context/AuthContext";
+import { getUserFriendlyError } from "@/lib/errors";
 
 export default function SignupPage() {
   const { register } = useAuth();
@@ -33,7 +34,8 @@ export default function SignupPage() {
     try {
       await register(email, password);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Registration failed. Please try again.");
+      console.error("Registration failed", err);
+      setError(getUserFriendlyError(err, "Registration failed. Please try again."));
     } finally {
       setIsLoading(false);
     }

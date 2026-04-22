@@ -12,6 +12,7 @@ import { FadeIn } from "@/components/ui/motion";
 import { ai, portfolios } from "@/lib/apiClient";
 import { useAuth } from "@/context/AuthContext";
 import GuestBanner from "@/components/layout/GuestBanner";
+import { getUserFriendlyError } from "@/lib/errors";
 
 interface Message {
   id: string;
@@ -108,7 +109,8 @@ export default function AIAssistantPage() {
             timestamp: formatTimestamp(message.created_at),
           }))
         );
-      } catch {
+      } catch (error) {
+        console.error("Failed to load AI conversation history", error);
         if (isActive) {
           setMessages(INITIAL_MESSAGES);
         }
@@ -189,8 +191,8 @@ export default function AIAssistantPage() {
       };
       setMessages((prev) => [...prev, assistantMsg]);
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Unable to get a response. Please try again.";
+      console.error("AI assistant request failed", err);
+      const message = getUserFriendlyError(err, "Unable to get a response. Please try again.");
       const errorMsg: Message = {
         id: crypto.randomUUID(),
         role: "assistant",

@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
+import { getUserFriendlyError } from "@/lib/errors";
 
 const selectClass = cn(
   "flex h-9 w-full min-w-0 rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-1.5",
@@ -68,7 +69,8 @@ export default function TransactionForm({ portfolios, onSuccess, isGuestMode = f
     } catch (err) {
       setSelectedPrice(null);
       setPrice("");
-      setQuoteError(err instanceof Error ? err.message : `Could not retrieve a quote for ${result.symbol}.`);
+      console.error("Failed to retrieve transaction quote", err);
+      setQuoteError(getUserFriendlyError(err, `Could not retrieve a quote for ${result.symbol}.`));
     } finally {
       setIsFetchingQuote(false);
     }
@@ -107,7 +109,8 @@ export default function TransactionForm({ portfolios, onSuccess, isGuestMode = f
       setQuoteError(null);
       onSuccess();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Transaction failed");
+      console.error("Transaction submission failed", err);
+      setError(getUserFriendlyError(err, "Transaction failed."));
     } finally {
       setIsLoading(false);
     }

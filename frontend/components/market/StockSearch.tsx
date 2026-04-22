@@ -10,6 +10,7 @@ import { stocks, StockHistoryPoint, StockQuote, StockSearchResult } from "@/lib/
 import StockAutocompleteField from "@/components/market/StockAutocompleteField";
 import { useStockSymbolSearch } from "@/components/market/useStockSymbolSearch";
 import StockLineChart from "@/components/charts/StockLineChart";
+import { getUserFriendlyError } from "@/lib/errors";
 
 interface StockSearchProps {
   onAddToWatchlist: (quote: StockQuote) => Promise<void> | void;
@@ -20,10 +21,6 @@ interface StockSearchProps {
 
 function fmtUsd(value: number): string {
   return value.toLocaleString("en-US", { style: "currency", currency: "USD" });
-}
-
-function getErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
 }
 
 export default function StockSearch({
@@ -56,7 +53,8 @@ export default function StockSearch({
       const result = await stocks.getQuote(symbol);
       setQuote(result);
     } catch (error) {
-      setQuoteError(getErrorMessage(error, `Could not retrieve a quote for ${symbol}.`));
+      console.error("Failed to retrieve stock quote", error);
+      setQuoteError(getUserFriendlyError(error, `Could not retrieve a quote for ${symbol}.`));
     } finally {
       setIsFetchingQuote(false);
     }
@@ -71,7 +69,8 @@ export default function StockSearch({
       const result = await stocks.getHistory(symbol);
       setHistoricalData(result);
     } catch (error) {
-      setHistoryError(getErrorMessage(error, `Could not load chart data for ${symbol}.`));
+      console.error("Failed to load stock history", error);
+      setHistoryError(getUserFriendlyError(error, `Could not load chart data for ${symbol}.`));
     } finally {
       setIsLoadingHistory(false);
     }
@@ -128,7 +127,8 @@ export default function StockSearch({
     try {
       await Promise.resolve(onAddToWatchlist(quote));
     } catch (error) {
-      setAddError(getErrorMessage(error, `Could not add ${quote.symbol} to the watchlist.`));
+      console.error("Failed to add stock to watchlist", error);
+      setAddError(getUserFriendlyError(error, `Could not add ${quote.symbol} to the watchlist.`));
     } finally {
       setIsAdding(false);
     }

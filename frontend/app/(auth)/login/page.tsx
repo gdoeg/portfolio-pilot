@@ -14,6 +14,7 @@ import {
 import { Input } from "@/components/ui/Input";
 import { FadeIn } from "@/components/ui/motion";
 import { useAuth } from "@/context/AuthContext";
+import { getUserFriendlyError } from "@/lib/errors";
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -29,7 +30,8 @@ export default function LoginPage() {
     try {
       await login(email, password);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Login failed. Please check your credentials.");
+      console.error("Login failed", err);
+      setError(getUserFriendlyError(err, "Login failed. Please check your credentials."));
     } finally {
       setIsLoading(false);
     }

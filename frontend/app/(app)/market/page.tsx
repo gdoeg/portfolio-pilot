@@ -9,10 +9,7 @@ import { FadeIn } from "@/components/ui/motion";
 import { ApiError, StockQuote, watchlist as watchlistApi } from "@/lib/apiClient";
 import { useAuth } from "@/context/AuthContext";
 import GuestBanner from "@/components/layout/GuestBanner";
-
-function getErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
+import { getUserFriendlyError } from "@/lib/errors";
 
 export default function MarketPage() {
   const { token, user } = useAuth();
@@ -39,7 +36,8 @@ export default function MarketPage() {
     } catch (error) {
       setWatchlist([]);
       if (!(error instanceof ApiError && error.status === 401)) {
-        setWatchlistError(getErrorMessage(error, "Could not load watchlist."));
+        console.error("Failed to load watchlist", error);
+        setWatchlistError(getUserFriendlyError(error, "Could not load watchlist."));
       }
     } finally {
       setIsWatchlistLoading(false);
@@ -59,7 +57,8 @@ export default function MarketPage() {
       if (error instanceof ApiError && error.status === 401) {
         return;
       }
-      setWatchlistError(getErrorMessage(error, `Could not add ${quote.symbol} to the watchlist.`));
+      console.error("Failed to add stock to watchlist", error);
+      setWatchlistError(getUserFriendlyError(error, `Could not add ${quote.symbol} to the watchlist.`));
     }
   }, []);
 
@@ -72,7 +71,8 @@ export default function MarketPage() {
       if (error instanceof ApiError && error.status === 401) {
         return;
       }
-      setWatchlistError(getErrorMessage(error, `Could not remove ${symbol} from the watchlist.`));
+      console.error("Failed to remove stock from watchlist", error);
+      setWatchlistError(getUserFriendlyError(error, `Could not remove ${symbol} from the watchlist.`));
     }
   }, []);
 

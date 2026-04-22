@@ -54,7 +54,7 @@ export class ApiError extends Error {
   path: string;
 
   constructor(status: number, path: string, detail: string) {
-    super(`API error ${status} on ${path}: ${detail}`);
+    super("Request failed.");
     this.name = "ApiError";
     this.status = status;
     this.detail = detail;
