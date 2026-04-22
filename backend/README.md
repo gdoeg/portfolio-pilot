@@ -15,7 +15,7 @@
    ```env
    DATABASE_URL=
    SECRET_KEY=
-   ALPHA_VANTAGE_API_KEY=
+   FINNHUB_API_KEY=
    EMAIL_API_KEY=
    EMAIL_FROM=Portfolio Pilot <onboarding@resend.dev>
    ```

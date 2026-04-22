@@ -3,7 +3,7 @@ Portfolio service: computes per-symbol and portfolio-level performance metrics.
 
 Uses transactions as the sole source of truth.  Real-time prices are
 fetched via market_data.get_stock_price() – this module never calls
-Alpha Vantage directly, keeping calculation logic decoupled from I/O.
+Finnhub directly, keeping calculation logic decoupled from I/O.
 """
 
 import logging

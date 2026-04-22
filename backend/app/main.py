@@ -7,10 +7,14 @@ Main entry point for the FastAPI application.
 import logging
 import os
 
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import ai, auth, portfolios, stocks, transactions, users, watchlist as watchlist_routes
 from app.api.routes import alerts as alerts_routes
+
+load_dotenv()
+
 from app.core.config import settings
 from app.core.database import Base, engine, ensure_runtime_schema
 from app.models import user, portfolio, transaction, watchlist, watchlist_item, ai_conversation, alert
@@ -36,11 +40,11 @@ def on_startup() -> None:
     """Initialize optional services without preventing API startup."""
     logger.info("App is initializing")
     logger.info(
-        "Environment presence: DATABASE_URL=%s SECRET_KEY=%s GROQ_API_KEY=%s ALPHA_VANTAGE_API_KEY=%s EMAIL_API_KEY=%s",
+        "Environment presence: DATABASE_URL=%s SECRET_KEY=%s GROQ_API_KEY=%s FINNHUB_API_KEY=%s EMAIL_API_KEY=%s",
         bool(os.getenv("DATABASE_URL")),
         bool(os.getenv("SECRET_KEY")),
         bool(os.getenv("GROQ_API_KEY")),
-        bool(os.getenv("ALPHA_VANTAGE_API_KEY")),
+        bool(os.getenv("FINNHUB_API_KEY")),
         bool(os.getenv("EMAIL_API_KEY")),
     )
     logger.info("Registered tables: %s", list(Base.metadata.tables.keys()))

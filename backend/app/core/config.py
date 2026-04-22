@@ -14,12 +14,13 @@ DEFAULT_SQLITE_URL = f"sqlite:///{Path(__file__).resolve().parents[2] / 'portfol
 class Settings(BaseSettings):
     database_url: str = DEFAULT_SQLITE_URL
     secret_key: str = "dev-secret"
-    # Alpha Vantage API key – set ALPHA_VANTAGE_API_KEY in your environment or .env file.
-    # Obtain a free key at https://www.alphavantage.co/support/#api-key
+    # Finnhub API key – set FINNHUB_API_KEY in your environment or .env file.
+    # Obtain a free key at https://finnhub.io/
 
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
 
+    finnhub_api_key: str = ""
     alpha_vantage_api_key: str = ""
 
     # AI provider settings.
