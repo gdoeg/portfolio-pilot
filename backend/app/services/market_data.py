@@ -153,7 +153,7 @@ def _fetch_finnhub(path: str, **params) -> dict:
         logger.warning("Finnhub error path=%s error=%s", path, error_msg)
         if "rate limit" in error_msg.lower():
             raise RateLimitError()
-        raise MarketDataError(error_msg)
+        raise MarketDataError("Market data provider returned an error.")
 
     return data
 
