@@ -15,6 +15,7 @@ import { MOCK_PORTFOLIO, MOCK_PORTFOLIO_PERFORMANCE, MOCK_USER_PROFILE } from "@
 import { useAuth } from "@/context/AuthContext";
 import GuestBanner from "@/components/layout/GuestBanner";
 import { buildPortfolioPerformanceSeries, PortfolioValuePoint } from "@/lib/portfolioPerformance";
+import { getUserFriendlyError } from "@/lib/errors";
 
 function fmtUsd(value: number | null): string {
   if (value === null) return "$—";
@@ -74,7 +75,8 @@ export default function DashboardPage() {
         setPerformancesByPortfolioId({});
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load portfolios");
+      console.error("Failed to load dashboard data", err);
+      setError(getUserFriendlyError(err, "Failed to load portfolios."));
     } finally {
       setIsLoading(false);
     }
@@ -116,7 +118,8 @@ export default function DashboardPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setChartError(err instanceof Error ? err.message : "Failed to load portfolio chart.");
+          console.error("Failed to load dashboard chart", err);
+          setChartError(getUserFriendlyError(err, "Failed to load portfolio chart."));
           setPortfolioChartData([]);
         }
       } finally {
@@ -145,7 +148,8 @@ export default function DashboardPage() {
       await portfolios.create(nextPortfolioName);
       setRefreshKey((k) => k + 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create portfolio");
+      console.error("Failed to create portfolio", err);
+      setError(getUserFriendlyError(err, "Failed to create portfolio."));
     } finally {
       setIsCreatingPortfolio(false);
     }

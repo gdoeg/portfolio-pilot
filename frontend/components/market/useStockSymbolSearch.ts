@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
-import { ApiError, stocks, StockSearchResult } from "@/lib/apiClient";
+import { stocks, StockSearchResult } from "@/lib/apiClient";
+import { getUserFriendlyError } from "@/lib/errors";
 
 export const MIN_SEARCH_QUERY_LENGTH = 2;
 export const SEARCH_DEBOUNCE_MS = 600;
@@ -9,14 +10,6 @@ export const SEARCH_CACHE_TTL_MS = 60_000;
 interface CachedSearchResults {
   results: StockSearchResult[];
   cachedAt: number;
-}
-
-function getErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.status === 429) {
-    return "Too many requests. Please wait a moment.";
-  }
-
-  return fallback;
 }
 
 interface UseStockSymbolSearchResult {
@@ -88,8 +81,9 @@ export function useStockSymbolSearch(
         }
 
         if (!isDisposed) {
+          console.error("Stock search failed", error);
           setSearchResults([]);
-          setSearchError(getErrorMessage(error, "Unable to search stocks right now."));
+          setSearchError(getUserFriendlyError(error, "Unable to search stocks right now."));
         }
       } finally {
         if (inFlightQueryRef.current === normalizedQuery) {

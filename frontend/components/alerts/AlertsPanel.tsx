@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/Input";
 import Badge from "@/components/ui/Badge";
 import { FadeIn } from "@/components/ui/motion";
 import { alerts as alertsApi, ApiError, PriceAlert } from "@/lib/apiClient";
+import { getUserFriendlyError } from "@/lib/errors";
 
 interface AlertsPanelProps {
   isGuestMode?: boolean;
@@ -17,10 +18,6 @@ interface AlertsPanelProps {
 
 function fmtUsd(value: number): string {
   return value.toLocaleString("en-US", { style: "currency", currency: "USD" });
-}
-
-function getErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
 }
 
 export default function AlertsPanel({ isGuestMode = false }: AlertsPanelProps) {
@@ -51,7 +48,8 @@ export default function AlertsPanel({ isGuestMode = false }: AlertsPanelProps) {
     } catch (error) {
       setAlertList([]);
       if (!(error instanceof ApiError && error.status === 401)) {
-        setLoadError(getErrorMessage(error, "Could not load alerts."));
+        console.error("Failed to load alerts", error);
+        setLoadError(getUserFriendlyError(error, "Could not load alerts."));
       }
     } finally {
       setIsLoading(false);
@@ -95,7 +93,8 @@ export default function AlertsPanel({ isGuestMode = false }: AlertsPanelProps) {
           setFormError("Sign in to create alerts.");
           return;
         }
-        setFormError(getErrorMessage(error, "Could not create alert."));
+        console.error("Failed to create alert", error);
+        setFormError(getUserFriendlyError(error, "Could not create alert."));
       } finally {
         setIsSubmitting(false);
       }
@@ -115,7 +114,8 @@ export default function AlertsPanel({ isGuestMode = false }: AlertsPanelProps) {
       if (error instanceof ApiError && error.status === 401) {
         return;
       }
-      setLoadError(getErrorMessage(error, "Could not delete alert."));
+      console.error("Failed to delete alert", error);
+      setLoadError(getUserFriendlyError(error, "Could not delete alert."));
     }
   }, [isGuestMode]);
 
