@@ -336,6 +336,12 @@ export interface TransactionExecutionResponse {
 }
 
 export const transactions = {
+  /** GET /api/transactions */
+  list: (portfolioId?: string) =>
+    request<TransactionRead[]>("/transactions/", {
+      params: portfolioId ? { portfolio_id: portfolioId } : undefined,
+    }),
+
   /** POST /api/transactions */
   create: (payload: TransactionCreate) =>
     request<TransactionExecutionResponse>("/transactions/", {

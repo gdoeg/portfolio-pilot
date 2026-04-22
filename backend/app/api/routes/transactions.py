@@ -1,8 +1,12 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.models.portfolio import Portfolio
+from app.models.transaction import Transaction
 from app.schemas.portfolio import PortfolioPerformance
 from app.schemas.transaction import TransactionCreate, TransactionRead
 from app.services.market_data import MarketDataError
@@ -17,6 +21,29 @@ class TransactionExecutionResponse(BaseModel):
 	transaction: TransactionRead
 	cash_balance: float
 	portfolio_performance: PortfolioPerformance
+
+
+@router.get("/", response_model=list[TransactionRead])
+def list_transactions(
+	portfolio_id: UUID | None = None,
+	db: Session = Depends(get_db),
+	current_user=Depends(get_current_user),
+):
+	if portfolio_id is not None:
+		portfolio = get_portfolio_for_user(db, portfolio_id, current_user.id)
+		if portfolio is None:
+			raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Portfolio not found.")
+
+	query = (
+		db.query(Transaction)
+		.join(Portfolio, Transaction.portfolio_id == Portfolio.id)
+		.filter(Portfolio.user_id == current_user.id)
+	)
+
+	if portfolio_id is not None:
+		query = query.filter(Transaction.portfolio_id == portfolio_id)
+
+	return query.order_by(Transaction.transaction_date.asc(), Transaction.created_at.asc()).all()
 
 
 @router.post("/", response_model=TransactionExecutionResponse, status_code=status.HTTP_201_CREATED)

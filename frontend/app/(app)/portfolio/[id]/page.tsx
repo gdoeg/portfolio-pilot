@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { FadeIn } from "@/components/ui/motion";
-import { portfolios, Portfolio, PortfolioPerformance } from "@/lib/apiClient";
+import { portfolios, Portfolio, PortfolioPerformance, transactions } from "@/lib/apiClient";
+import { buildPortfolioPerformanceSeries, PortfolioValuePoint } from "@/lib/portfolioPerformance";
 
 const ALLOCATION_COLORS = [
   "#10b981",
@@ -36,6 +37,9 @@ export default function PortfolioDetailPage() {
   const [performance, setPerformance] = useState<PortfolioPerformance | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [chartData, setChartData] = useState<PortfolioValuePoint[]>([]);
+  const [isLoadingChart, setIsLoadingChart] = useState(false);
+  const [chartError, setChartError] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
     if (!id) return;
@@ -58,6 +62,54 @@ export default function PortfolioDetailPage() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadChart() {
+      if (!id) {
+        if (!cancelled) {
+          setChartData([]);
+          setChartError(null);
+          setIsLoadingChart(false);
+        }
+        return;
+      }
+
+      setIsLoadingChart(true);
+      setChartError(null);
+
+      try {
+        const portfolioTransactions = await transactions.list(id);
+        const series = await buildPortfolioPerformanceSeries(
+          portfolioTransactions.map((tx) => ({
+            symbol: tx.symbol,
+            quantity: tx.quantity,
+            type: tx.transaction_type,
+            date: tx.transaction_date,
+          }))
+        );
+        if (!cancelled) {
+          setChartData(series);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setChartError(err instanceof Error ? err.message : "Failed to load portfolio chart.");
+          setChartData([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoadingChart(false);
+        }
+      }
+    }
+
+    void loadChart();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, performance]);
 
   const totalValue = useMemo(
     () => performance?.totals.total_current_value ?? performance?.totals.total_invested ?? null,
@@ -169,7 +221,12 @@ export default function PortfolioDetailPage() {
 
       <div className="grid gap-3 sm:gap-3 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          <PortfolioChart title="Portfolio Performance" data={[]} />
+          <PortfolioChart
+            title="Portfolio Performance"
+            data={chartData}
+            isLoading={isLoadingChart}
+            error={chartError}
+          />
         </div>
         <AllocationChart data={allocationData} />
       </div>
