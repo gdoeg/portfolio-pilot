@@ -41,6 +41,8 @@ allow_origins = [
     "https://portfolio-pilot-git-main-gdoegs-projects.vercel.app",
     "https://portfolio-pilot-ark311p0t-gdoegs-projects.vercel.app",
     "https://portfolio-pilot-ce33sz6hn-gdoegs-projects.vercel.app",  # 👈 ADD THIS
+    "https://portfoliopilotai.dev",
+    "https://www.portfoliopilotai.dev",
 ]
 
 @app.on_event("startup")
