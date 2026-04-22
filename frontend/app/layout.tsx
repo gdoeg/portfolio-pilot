@@ -19,6 +19,9 @@ const spaceGrotesk = Space_Grotesk({
 export const metadata: Metadata = {
   title: "PortfolioPilot – AI-Powered Investment Dashboard",
   description: "Manage and analyze your investment portfolio with AI insights",
+  icons: {
+    icon: [{ url: "/favicon.svg?v=2", type: "image/svg+xml" }],
+  },
 };
 
 export default function RootLayout({

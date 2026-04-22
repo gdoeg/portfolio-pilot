@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1a0e42"/>
+      <stop offset="100%" stop-color="#060816"/>
+    </linearGradient>
+    <linearGradient id="fg" x1="6" y1="5" x2="26" y2="27" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#c4b5fd"/>
+      <stop offset="50%" stop-color="#7c3aed"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.38" cy="0.28" r="0.62">
+      <stop offset="0%" stop-color="#5b21b6" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#5b21b6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="32" height="32" rx="7" fill="url(#bg)"/>
+  <rect width="32" height="32" rx="7" fill="url(#glow)"/>
+  <rect x="0.5" y="0.5" width="31" height="31" rx="6.5" stroke="white" stroke-width="1" stroke-opacity="0.12"/>
+  <path
+    fill="url(#fg)"
+    fill-rule="evenodd"
+    d="M 6 27 L 6 5 L 17 5 C 23 5 26 8.5 26 13 C 26 17.5 23 21 17 21 L 10 21 L 10 27 Z M 10 8.5 L 17 8.5 C 20.5 8.5 22.5 10.5 22.5 13 C 22.5 15.5 20.5 17.5 17 17.5 L 10 17.5 Z"
+  />
+</svg>
