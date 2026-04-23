@@ -6,6 +6,7 @@ Main entry point for the FastAPI application.
 """
 import logging
 import os
+import threading
 
 from dotenv import load_dotenv
 from fastapi import FastAPI
@@ -29,6 +30,9 @@ logger = logging.getLogger(__name__)
 
 # Create FastAPI app instance
 app = FastAPI(title="Portfolio Pilot API")
+
+# Tracks whether background DB initialisation has finished.
+_db_ready = threading.Event()
 
 # Rate limiter (IP-based)
 limiter = Limiter(key_func=get_remote_address)
@@ -66,11 +70,16 @@ def on_startup() -> None:
     )
     logger.info("Registered tables: %s", list(Base.metadata.tables.keys()))
 
-    try:
-        Base.metadata.create_all(bind=engine)
-        ensure_runtime_schema()
-    except Exception:
-        logger.exception("Database initialization failed during startup; continuing without blocking app startup.")
+    def _init_db() -> None:
+        try:
+            Base.metadata.create_all(bind=engine)
+            ensure_runtime_schema()
+        except Exception:
+            logger.exception("Database initialization failed; application may not function correctly until database is available.")
+        finally:
+            _db_ready.set()
+
+    threading.Thread(target=_init_db, daemon=True, name="db-init").start()
 
     try:
         start_alert_checker()
@@ -96,6 +105,15 @@ def root_health_check():
 def health_check():
     """Health check endpoint."""
     return {"status": "ok"}
+
+
+@app.get("/ready")
+def readiness_check():
+    """Readiness endpoint: returns 200 once DB initialisation has completed."""
+    from fastapi.responses import JSONResponse
+    if _db_ready.is_set():
+        return {"status": "ready"}
+    return JSONResponse(status_code=503, content={"status": "initializing"})
 
 # Include API routers under /api
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
