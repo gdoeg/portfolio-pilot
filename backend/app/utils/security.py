@@ -9,7 +9,9 @@ from app.models.user import User
 from app.core.database import get_db
 
 # Password hashing context
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# bcrypt rounds=10 is the recommended default for production deployments on constrained hardware.
+# rounds=12 (passlib default) causes ~60s hashes on Render's shared CPU (each +1 round doubles cost).
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds=10)
 
 # OAuth2 scheme
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
