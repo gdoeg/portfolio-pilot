@@ -47,6 +47,9 @@ allow_origins = [
     "https://portfolio-pilot-ce33sz6hn-gdoegs-projects.vercel.app",  # 👈 ADD THIS
     "https://portfoliopilotai.dev",
     "https://www.portfoliopilotai.dev",
+    "http://127.0.0.1:3000",  # Debugging log
+    "https://portfolio-pilot.vercel.app"
+
 ]
 
 @app.on_event("startup")
