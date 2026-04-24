@@ -33,7 +33,7 @@ export default function PortfolioSummary({
 }: Partial<PortfolioSummaryProps>) {
   return (
     <Card glow className="h-full w-full">
-      <CardHeader className="flex-row items-center justify-between gap-3 px-4 pt-4 md:px-6 md:pt-6 2xl:px-8 2xl:pt-8">
+      <CardHeader className="flex-row items-center justify-between gap-2.5 px-4 pt-4 md:px-5 md:pt-5 2xl:px-6 2xl:pt-6">
         <CardTitle className="text-lg md:text-xl 2xl:text-2xl">My Portfolios</CardTitle>
         <Button
           variant="secondary"
@@ -46,12 +46,12 @@ export default function PortfolioSummary({
         </Button>
       </CardHeader>
 
-      <CardContent className="space-y-3 px-4 pb-4 md:space-y-4 md:px-6 md:pb-6 2xl:px-8 2xl:pb-8">
+      <CardContent className="space-y-2.5 px-4 pb-4 md:space-y-3 md:px-5 md:pb-5 2xl:px-6 2xl:pb-6">
         {portfolios.map((p) => (
           <Link
             key={p.id}
             href={`/portfolio/${p.id}`}
-            className="flex h-full w-full items-center justify-between rounded-[22px] border border-white/8 bg-white/4 px-4 py-3 transition hover:border-white/12 hover:bg-white/6 md:px-4 md:py-4 2xl:px-5 2xl:py-5"
+            className="flex h-full w-full items-center justify-between rounded-[22px] border border-white/8 bg-white/4 px-4 py-2.5 transition hover:border-white/12 hover:bg-white/6 md:px-4 md:py-3 2xl:px-5 2xl:py-4"
           >
             <div>
               <p className="text-base font-medium text-white md:text-base 2xl:text-lg">{p.name}</p>

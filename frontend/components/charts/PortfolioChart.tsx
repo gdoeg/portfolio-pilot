@@ -157,7 +157,7 @@ export default function PortfolioChart({
       </CardHeader>
 
       <CardContent className="px-4 pb-4 md:px-6 md:pb-6 2xl:px-8 2xl:pb-8">
-        <div className="flex min-h-70 w-full flex-col rounded-[24px] border border-white/10 bg-slate-950/40 p-3 md:min-h-90 md:p-4 2xl:min-h-110 2xl:p-6">
+        <div className="flex min-h-56 w-full flex-col rounded-[24px] border border-white/10 bg-slate-950/40 p-3 md:min-h-72 md:p-4 2xl:min-h-84 2xl:p-6">
           {isLoading ? (
             <div className="flex flex-1 items-center justify-center text-sm text-slate-500">Loading chart...</div>
           ) : error ? (
@@ -168,7 +168,7 @@ export default function PortfolioChart({
             </div>
           ) : (
             <>
-              <div className="relative h-60 w-full md:h-80 2xl:h-95">
+              <div className="relative h-44 w-full md:h-56 2xl:h-64">
                 <svg viewBox="0 0 1000 320" className="h-full w-full" role="img" aria-label="Portfolio performance">
                   <defs>
                     <linearGradient id="portfolio-line" x1="0%" y1="0%" x2="100%" y2="0%">
