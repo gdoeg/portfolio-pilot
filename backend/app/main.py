@@ -52,6 +52,8 @@ allow_origins = [
 
 ]
 
+allow_origin_regex = r"https://.*\.vercel\.app"
+
 @app.on_event("startup")
 def on_startup() -> None:
     """Initialize optional services without preventing API startup."""
@@ -91,7 +93,13 @@ def on_startup() -> None:
 # Enable CORS for deployed frontend origins
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=allow_origins,
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "https://portfoliopilotai.dev",
+        "https://www.portfoliopilotai.dev",
+    ],
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
