@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
+import { RotateCcw, Sparkles } from "lucide-react";
 
 import ChatMessage from "@/components/ai/ChatMessage";
 import ChatInput from "@/components/ai/ChatInput";
@@ -205,6 +205,11 @@ export default function AIAssistantPage() {
     }
   }
 
+  function handleRestartChat() {
+    setMessages(isAuthenticated ? INITIAL_MESSAGES : GUEST_INITIAL_MESSAGES);
+    setIsLoading(false);
+  }
+
   const suggestedPrompts = isAuthenticated ? SUGGESTED_PROMPTS : GUEST_SUGGESTED_PROMPTS;
 
   return (
@@ -236,9 +241,21 @@ export default function AIAssistantPage() {
         <CardHeader className="border-b border-white/10 pb-3">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <CardTitle>Conversation</CardTitle>
-            <Badge variant={isAuthenticated ? "info" : "warning"}>
-              {isAuthenticated ? "Live context" : "Guest mode"}
-            </Badge>
+            <div className="flex items-center gap-3">
+              <Badge variant={isAuthenticated ? "info" : "warning"}>
+                {isAuthenticated ? "Live context" : "Guest mode"}
+              </Badge>
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={handleRestartChat}
+                disabled={isLoading || isHydrating}
+                aria-label="Restart chat"
+              >
+                <RotateCcw className="size-3.5" />
+                Restart Chat
+              </Button>
+            </div>
           </div>
         </CardHeader>
 
