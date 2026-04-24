@@ -10,7 +10,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from typing import Optional
 import json
+import logging
 import re
+import time
 
 from app.core.database import get_db
 from app.models.ai_conversation import Conversation, Message
@@ -24,6 +26,8 @@ from app.services.ai import PortfolioInsightInput, extract_trade_action, generat
 from app.services.market_data import MarketDataError
 from app.services.transactions import TradeExecutionError, execute_paper_trade, get_position_quantity
 from app.utils.security import get_current_user
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 CONTEXT_MESSAGE_LIMIT = 12
@@ -295,7 +299,9 @@ def guest_analyze(payload: GuestCopilotRequest) -> GuestCopilotResponse:
     Provides general stock market education and financial explanations.
     Does not access portfolio data or provide personalized investment advice.
     """
+    t0 = time.perf_counter()
     result = generate_guest_copilot_response(payload.question)
+    logger.info("guest_analyze: total %.3fs", time.perf_counter() - t0)
     return GuestCopilotResponse(response=result["response"])
 
 
@@ -343,6 +349,7 @@ def get_portfolio_insights(
     Delegates entirely to :func:`app.services.ai.generate_portfolio_insights`.
     Returns a fallback deterministic summary when the AI provider is unavailable.
     """
+    t0 = time.perf_counter()
     data = PortfolioInsightInput(
         total_value=payload.total_value,
         total_unrealized_gain_loss=payload.total_unrealized_gain_loss,
@@ -352,6 +359,7 @@ def get_portfolio_insights(
     )
 
     result = generate_portfolio_insights(data)
+    logger.info("get_portfolio_insights: total %.3fs", time.perf_counter() - t0)
     return PortfolioInsightResponse(**result)
 
 
@@ -371,7 +379,12 @@ def analyze_portfolio(
     Returns a concise, actionable response from the AI copilot.
     Falls back to a deterministic rule-based answer when the AI provider is unavailable.
     """
+    t0 = time.perf_counter()
+
+    t_db0 = time.perf_counter()
     data = _load_authenticated_portfolio_input(db, current_user)
+    logger.info("analyze_portfolio: portfolio load took %.3fs", time.perf_counter() - t_db0)
+
     if data is None:
         data = _build_portfolio_input_from_summary(payload.portfolio)
 
@@ -498,6 +511,11 @@ def analyze_portfolio(
     )
     db.add(assistant_message)
     db.commit()
+    logger.info(
+        "analyze_portfolio: total %.3fs (used_fallback=%s)",
+        time.perf_counter() - t0,
+        result.get("used_fallback"),
+    )
     return CopilotResponse(
         response=final_response,
         trade_confirmation=trade_confirmation,
