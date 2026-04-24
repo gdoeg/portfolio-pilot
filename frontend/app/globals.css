@@ -1,5 +1,6 @@
-@import "tailwindcss";
-@import "tw-animate-css";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
 /* Shadcn-compatible global styles are vendored in this file. */
 @custom-variant dark (&:is(.dark *));
@@ -139,11 +140,11 @@ body {
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-white/10 outline-cyan-400/50;
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-slate-950 text-slate-50;
   }
 
   html {

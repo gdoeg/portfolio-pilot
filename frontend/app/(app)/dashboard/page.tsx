@@ -209,12 +209,12 @@ export default function DashboardPage() {
   });
 
   return (
-    <div className="space-y-5 sm:space-y-6 2xl:space-y-8">
+    <div className="space-y-4 sm:space-y-4 lg:space-y-5 2xl:space-y-5">
       <FadeIn>
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-2.5">
           <div className="max-w-3xl">
             <h1 className="text-2xl font-semibold text-white sm:text-2xl lg:text-3xl 2xl:text-4xl">Dashboard</h1>
-            <p className="mt-2 text-base leading-5 text-slate-400 md:text-base 2xl:text-[15px] 2xl:leading-6">
+            <p className="mt-1.5 text-base leading-5 text-slate-400 md:text-base 2xl:text-[15px] 2xl:leading-6">
               A premium overview of portfolio value, performance, and concentration risk.
             </p>
           </div>
@@ -233,7 +233,7 @@ export default function DashboardPage() {
         </FadeIn>
       )}
 
-      <FadeInStagger className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3 lg:gap-3 xl:grid-cols-4 2xl:grid-cols-4 2xl:gap-5">
+      <FadeInStagger className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 xl:grid-cols-4 xl:gap-3 2xl:gap-3">
         {stats.map((s) => (
           <div key={s.title} className="h-full w-full">
             <StatsCard {...s} />
@@ -242,7 +242,7 @@ export default function DashboardPage() {
       </FadeInStagger>
 
       {/* Transaction form + portfolio summary side by side */}
-      <div className="grid gap-3 sm:gap-3 lg:grid-cols-3 lg:gap-3 2xl:gap-5">
+      <div className="grid gap-2.5 sm:gap-3 lg:grid-cols-3 lg:gap-3 2xl:gap-3">
         <div className="h-full w-full lg:col-span-1">
           <TransactionForm
             portfolios={portfolioList}
@@ -266,7 +266,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:gap-3 lg:grid-cols-3 lg:gap-3 2xl:gap-5">
+      <div className="grid gap-2.5 sm:gap-3 lg:grid-cols-3 lg:gap-3 2xl:gap-3">
         <div className="h-full w-full lg:col-span-2">
           <PortfolioChart
             data={portfolioChartData}
@@ -283,7 +283,7 @@ export default function DashboardPage() {
       {/* Holdings table */}
       {isLoading ? (
         <FadeIn>
-          <div className="rounded-[28px] border border-white/10 bg-white/4 px-6 py-10 text-center backdrop-blur-xl">
+          <div className="flex min-h-[140px] items-center justify-center rounded-[28px] border border-white/10 bg-white/4 px-6 py-6 text-center backdrop-blur-xl md:min-h-[150px]">
             <p className="text-sm text-slate-400">Loading holdings…</p>
           </div>
         </FadeIn>

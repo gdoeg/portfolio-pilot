@@ -118,12 +118,12 @@ export default function TransactionForm({ portfolios, onSuccess, isGuestMode = f
 
   return (
     <Card glow className="h-full w-full overflow-visible">
-      <CardHeader className="px-4 pt-4 md:px-6 md:pt-6 2xl:px-8 2xl:pt-8">
+      <CardHeader className="px-4 pt-4 md:px-5 md:pt-5 2xl:px-6 2xl:pt-6">
         <CardTitle className="text-lg md:text-xl 2xl:text-2xl">New Transaction</CardTitle>
       </CardHeader>
-      <CardContent className="overflow-visible px-4 pb-4 md:px-6 md:pb-6 2xl:px-8 2xl:pb-8">
+      <CardContent className="overflow-visible px-4 pb-4 md:px-5 md:pb-5 2xl:px-6 2xl:pb-6">
         {isGuestMode ? (
-          <div className="flex flex-col items-center justify-center gap-3 py-6 text-center">
+          <div className="flex flex-col items-center justify-center gap-2.5 py-5 text-center">
             <p className="text-sm text-slate-400">
               Trading is disabled in Guest Mode.
             </p>
@@ -132,7 +132,7 @@ export default function TransactionForm({ portfolios, onSuccess, isGuestMode = f
             </p>
           </div>
         ) : (
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="space-y-2.5">
           {portfolios.length > 1 && (
             <select
               value={effectivePortfolioId}
@@ -148,7 +148,7 @@ export default function TransactionForm({ portfolios, onSuccess, isGuestMode = f
             </select>
           )}
 
-          <div className="grid min-w-0 grid-cols-[120px_minmax(0,1fr)] gap-3">
+          <div className="grid min-w-0 grid-cols-[120px_minmax(0,1fr)] gap-2.5">
             <select
               value={txType}
               onChange={(e) => setTxType(e.target.value as "buy" | "sell")}
@@ -175,7 +175,7 @@ export default function TransactionForm({ portfolios, onSuccess, isGuestMode = f
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2.5">
             <Input
               type="number"
               placeholder="Shares"

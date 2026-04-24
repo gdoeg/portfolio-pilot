@@ -15,7 +15,7 @@ export default function PortfolioHoldings({ holdings }: PortfolioHoldingsProps) 
   if (holdings.length === 0) {
     return (
       <Card glow>
-        <CardContent className="px-4 py-10 text-center md:px-6">
+        <CardContent className="flex min-h-[140px] items-center justify-center px-4 py-6 text-center md:min-h-[150px] md:px-6">
           <p className="text-sm text-slate-400">No holdings yet. Submit a trade to get started.</p>
         </CardContent>
       </Card>

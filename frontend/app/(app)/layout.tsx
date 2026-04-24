@@ -44,10 +44,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <main
           className={cn(
             "min-w-0 flex-1 overflow-y-auto transition-all duration-300",
-            isCollapsed ? "md:pl-4 xl:pl-6 2xl:pl-8" : "md:pl-4 lg:pl-6 xl:pl-8 2xl:pl-10",
+            isCollapsed ? "md:pl-3 xl:pl-5 2xl:pl-6" : "md:pl-3 lg:pl-4 xl:pl-5 2xl:pl-6",
           )}
         >
-          <div className="w-full py-5 sm:py-6 lg:py-8 xl:py-10 2xl:py-12">{children}</div>
+          <div className="w-full py-5 sm:py-6 lg:py-7 xl:py-8 2xl:py-10">{children}</div>
         </main>
       </div>
     </div>

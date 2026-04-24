@@ -22,9 +22,9 @@ export default function Navbar({ isSidebarOpen, onMenuToggle }: NavbarProps) {
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" / ");
 
+  const firstName = user?.first_name?.trim();
   const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(" ");
-  const displayName = fullName || user?.username || user?.email || "Guest";
-  const displayEmail = user?.email ?? "Not signed in";
+  const displayName = `Hi, ${firstName || "Guest"}`;
   const initialsSource = fullName || user?.username || user?.email || "Guest";
   const initials = initialsSource
     .split(/\s+|@|_|\./)
@@ -71,7 +71,6 @@ export default function Navbar({ isSidebarOpen, onMenuToggle }: NavbarProps) {
             <Link href="/settings" className="flex items-center gap-2.5 rounded-full border border-white/10 bg-white/6 px-2 py-1.5 backdrop-blur-xl transition-colors hover:bg-white/10 xl:gap-3 xl:px-2.5 xl:py-2" aria-label="Settings">
               <div className="hidden text-right sm:block">
                 <p className="text-sm font-medium text-white xl:text-sm">{displayName}</p>
-                <p className="text-xs text-slate-400 xl:text-sm">{displayEmail}</p>
               </div>
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[linear-gradient(135deg,rgba(124,58,237,0.95),rgba(56,189,248,0.9))] text-xs font-semibold text-white shadow-[0_12px_30px_rgba(76,92,255,0.35)] sm:h-10 sm:w-10 xl:h-11 xl:w-11 xl:text-sm 2xl:h-12 2xl:w-12">
                 {initials}
