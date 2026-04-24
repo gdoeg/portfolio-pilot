@@ -5,13 +5,8 @@
  * TODO: Add request cancellation (AbortController)
  */
 
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "");
-
-if (!API_URL && process.env.NODE_ENV === "development") {
-  console.warn(
-    "NEXT_PUBLIC_API_URL is undefined. Frontend API requests will use relative paths until it is configured."
-  );
-}
+export const API_URL =
+  (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 
 function buildApiUrl(path: string): string {
   return `${API_URL}/api${path}`;

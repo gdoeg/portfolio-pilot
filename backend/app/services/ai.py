@@ -24,6 +24,8 @@ Every public call returns::
 import logging
 import json
 import re
+import time
+import threading
 from typing import Optional
 from groq import Groq
 
@@ -176,18 +178,37 @@ def _build_portfolio_context(data: PortfolioInsightInput) -> str:
 # Groq helper
 # ---------------------------------------------------------------------------
 
+# Module-level singleton: reuses the same HTTP client and connection pool
+# across all requests, avoiding a fresh DNS lookup + TLS handshake per call.
+_groq_client: Groq | None = None
+_groq_client_lock = threading.Lock()
+
+
+def _get_groq_client() -> Groq:
+    global _groq_client
+    if _groq_client is None:
+        with _groq_client_lock:
+            if _groq_client is None:
+                _groq_client = Groq(api_key=settings.groq_api_key)
+                logger.info("Groq client initialised (singleton).")
+    return _groq_client
+
+
 def _call_groq(messages: list[dict[str, str]]) -> str:
     """Send *messages* to Groq chat completions and return the response text.
 
     Raises an exception on any failure so the caller can trigger fallback.
     Requires ``GROQ_API_KEY`` to be set.
     """
-    client = Groq(api_key=settings.groq_api_key)
+    client = _get_groq_client()
+    t0 = time.perf_counter()
     response = client.chat.completions.create(
         model=settings.groq_model,
         messages=messages,
         temperature=0.7,
     )
+    elapsed = time.perf_counter() - t0
+    logger.info("Groq API call completed in %.3fs.", elapsed)
     return (response.choices[0].message.content or "").strip()
 
 
