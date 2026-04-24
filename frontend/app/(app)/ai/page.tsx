@@ -213,7 +213,7 @@ export default function AIAssistantPage() {
   const suggestedPrompts = isAuthenticated ? SUGGESTED_PROMPTS : GUEST_SUGGESTED_PROMPTS;
 
   return (
-    <div className="flex flex-1 flex-col gap-3 sm:gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 sm:gap-3">
       <FadeIn>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-3">
           <div className="max-w-3xl">
@@ -237,7 +237,10 @@ export default function AIAssistantPage() {
         </FadeIn>
       )}
 
-      <Card className="glass-panel-strong flex h-125 flex-col overflow-hidden" glow>
+      <Card
+        className="glass-panel-strong flex h-[70vh] min-h-[30rem] max-h-[56rem] min-w-0 flex-col overflow-hidden"
+        glow
+      >
         <CardHeader className="border-b border-white/10 pb-3">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <CardTitle>Conversation</CardTitle>
@@ -262,24 +265,24 @@ export default function AIAssistantPage() {
         <CardContent className="flex min-h-0 flex-1 flex-col px-0 pb-0">
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-4">
             <div className="flex flex-col gap-3">
-            {messages.map((m) => (
-              <ChatMessage
-                key={m.id}
-                role={m.role}
-                content={m.content}
-                timestamp={m.timestamp}
-              />
-            ))}
-            {isLoading && (
-              <div className="flex items-center gap-2 text-sm text-slate-400">
-                <span className="animate-pulse">●</span>
-                <span className="animate-pulse delay-75">●</span>
-                <span className="animate-pulse delay-150">●</span>
-              </div>
-            )}
-            {isHydrating && !isLoading && (
-              <div className="text-sm text-slate-400">Loading conversation history...</div>
-            )}
+              {messages.map((m) => (
+                <ChatMessage
+                  key={m.id}
+                  role={m.role}
+                  content={m.content}
+                  timestamp={m.timestamp}
+                />
+              ))}
+              {isLoading && (
+                <div className="flex items-center gap-2 text-sm text-slate-400">
+                  <span className="animate-pulse">●</span>
+                  <span className="animate-pulse delay-75">●</span>
+                  <span className="animate-pulse delay-150">●</span>
+                </div>
+              )}
+              {isHydrating && !isLoading && (
+                <div className="text-sm text-slate-400">Loading conversation history...</div>
+              )}
               <div ref={messagesEndRef} aria-hidden="true" />
             </div>
           </div>

@@ -9,6 +9,8 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from typing import Optional
+import json
+import re
 
 from app.core.database import get_db
 from app.models.ai_conversation import Conversation, Message
@@ -26,6 +28,9 @@ from app.utils.security import get_current_user
 router = APIRouter()
 CONTEXT_MESSAGE_LIMIT = 12
 HISTORY_MESSAGE_LIMIT = 50
+_PENDING_TRADE_PATTERN = re.compile(r"PENDING_TRADE:\s*(\{.*?\})\.?\s*$", re.DOTALL)
+_CONFIRM_YES_PATTERN = re.compile(r"^\s*(yes|y|confirm|confirmed|go ahead|do it|proceed|execute|buy|sell)\b", re.IGNORECASE)
+_CONFIRM_NO_PATTERN = re.compile(r"^\s*(no|n|cancel|stop|dont|don't|nope|never mind|nevermind)\b", re.IGNORECASE)
 
 
 # ---------------------------------------------------------------------------
@@ -75,6 +80,61 @@ class CopilotResponse(BaseModel):
     response: str
     trade_confirmation: Optional[str] = None
     trade: Optional[ExecutedTradeResponse] = None
+
+
+def _extract_pending_trade(content: str) -> tuple[str, dict[str, str | int] | None]:
+    match = _PENDING_TRADE_PATTERN.search(content.strip())
+    if not match:
+        return content.strip(), None
+
+    try:
+        payload = json.loads(match.group(1))
+    except json.JSONDecodeError:
+        return content.strip(), None
+
+    action = str(payload.get("action", "")).lower().strip()
+    symbol = str(payload.get("symbol", "")).upper().strip()
+
+    try:
+        quantity = int(payload.get("quantity"))
+    except (TypeError, ValueError):
+        return content.strip(), None
+
+    if action not in {"buy", "sell"} or not symbol or quantity <= 0:
+        return content.strip(), None
+
+    cleaned_content = _PENDING_TRADE_PATTERN.sub("", content).strip()
+    return cleaned_content, {"action": action, "symbol": symbol, "quantity": quantity}
+
+
+def _append_pending_trade(content: str, trade_action: dict[str, str | int]) -> str:
+    payload = {
+        "action": str(trade_action["action"]).lower(),
+        "symbol": str(trade_action["symbol"]).upper(),
+        "quantity": int(trade_action["quantity"]),
+    }
+    marker = f"PENDING_TRADE: {json.dumps(payload, separators=(',', ':'))}"
+    return f"{content}\n{marker}".strip()
+
+
+def _pending_trade_from_messages(messages: list[Message]) -> dict[str, str | int] | None:
+    for message in reversed(messages):
+        if message.role != "assistant":
+            continue
+        _, pending_trade = _extract_pending_trade(message.content)
+        return pending_trade
+    return None
+
+
+def _parse_confirmation_reply(text: str) -> bool | None:
+    trimmed = text.strip()
+    if not trimmed:
+        return None
+    if _CONFIRM_YES_PATTERN.match(trimmed):
+        return True
+    if _CONFIRM_NO_PATTERN.match(trimmed):
+        return False
+    return None
 
 
 def _build_portfolio_input_from_summary(summary: PortfolioSummary) -> PortfolioInsightInput:
@@ -255,7 +315,18 @@ def get_latest_conversation(
     messages = _load_recent_messages(db, conversation.id, HISTORY_MESSAGE_LIMIT)
     return ConversationHistoryResponse(
         conversation_id=conversation.id,
-        messages=[MessageRead.model_validate(message) for message in messages],
+        messages=[
+            MessageRead.model_validate(
+                {
+                    "id": message.id,
+                    "conversation_id": message.conversation_id,
+                    "role": message.role,
+                    "content": _extract_pending_trade(message.content)[0],
+                    "created_at": message.created_at,
+                }
+            )
+            for message in messages
+        ],
     )
 
 @router.post(
@@ -306,6 +377,7 @@ def analyze_portfolio(
 
     conversation = _get_or_create_latest_conversation(db, current_user.id)
     recent_messages = _load_recent_messages(db, conversation.id, CONTEXT_MESSAGE_LIMIT)
+    pending_trade = _pending_trade_from_messages(recent_messages)
 
     user_message = Message(
         conversation_id=conversation.id,
@@ -315,42 +387,59 @@ def analyze_portfolio(
     db.add(user_message)
     db.flush()
 
-    result = generate_copilot_response(
-        payload.question,
-        data,
-        conversation_history=[
-            {"role": message.role, "content": message.content}
-            for message in recent_messages
-        ],
-    )
+    if pending_trade is not None:
+        confirmation = _parse_confirmation_reply(payload.question)
+        if confirmation is None:
+            reminder = (
+                f"I have a pending order to {pending_trade['action']} {pending_trade['quantity']} share(s) of "
+                f"{pending_trade['symbol']}. Please reply with 'yes' to execute or 'no' to cancel."
+            )
+            assistant_message = Message(
+                conversation_id=conversation.id,
+                role="assistant",
+                content=reminder,
+            )
+            db.add(assistant_message)
+            db.commit()
+            return CopilotResponse(response=reminder)
 
-    clean_response, trade_action = extract_trade_action(result["response"])
-    final_response = clean_response
-    trade_confirmation: str | None = None
-    executed_trade: ExecutedTradeResponse | None = None
+        if confirmation is False:
+            cancellation = (
+                f"Understood. I canceled the pending {pending_trade['action']} order for "
+                f"{pending_trade['quantity']} share(s) of {pending_trade['symbol']}."
+            )
+            assistant_message = Message(
+                conversation_id=conversation.id,
+                role="assistant",
+                content=cancellation,
+            )
+            db.add(assistant_message)
+            db.commit()
+            return CopilotResponse(response=cancellation)
 
-    if trade_action is not None:
-        trade_portfolio = _get_trade_portfolio(db, current_user, trade_action)
+        trade_portfolio = _get_trade_portfolio(db, current_user, pending_trade)
+        trade_confirmation: str
+        executed_trade: ExecutedTradeResponse | None = None
 
         if trade_portfolio is None:
-            trade_confirmation = "Trade action detected, but you do not have a portfolio available for execution."
+            trade_confirmation = "Trade confirmed, but you do not have a portfolio available for execution."
         else:
             try:
                 transaction = execute_paper_trade(
                     db,
                     user=current_user,
                     portfolio=trade_portfolio,
-                    symbol=str(trade_action["symbol"]),
-                    transaction_type=TransactionType(str(trade_action["action"])),
-                    quantity=int(trade_action["quantity"]),
+                    symbol=str(pending_trade["symbol"]),
+                    transaction_type=TransactionType(str(pending_trade["action"])),
+                    quantity=int(pending_trade["quantity"]),
                 )
                 portfolio_performance = PortfolioPerformance.model_validate(
                     compute_portfolio_performance(trade_portfolio.id, db)
                 )
                 trade_confirmation = (
-                    f"Executed {transaction.transaction_type.value.upper()} {transaction.quantity} share(s) of "
-                    f"{transaction.symbol} in {trade_portfolio.name} at ${transaction.price_per_share:.2f}. "
-                    f"Cash balance: ${current_user.cash_balance:,.2f}."
+                    f"Confirmed and executed {transaction.transaction_type.value.upper()} {transaction.quantity} "
+                    f"share(s) of {transaction.symbol} in {trade_portfolio.name} at "
+                    f"${transaction.price_per_share:.2f}. Cash balance: ${current_user.cash_balance:,.2f}."
                 )
                 executed_trade = ExecutedTradeResponse(
                     portfolio_id=str(trade_portfolio.id),
@@ -361,17 +450,51 @@ def analyze_portfolio(
                 )
             except (TradeExecutionError, MarketDataError) as exc:
                 detail = exc.detail if hasattr(exc, "detail") else str(exc)
-                trade_confirmation = f"Trade action detected, but execution failed: {detail}"
+                trade_confirmation = f"Trade confirmed, but execution failed: {detail}"
 
-        if trade_confirmation:
-            final_response = (
-                f"{final_response}\n\n{trade_confirmation}" if final_response else trade_confirmation
-            )
+        assistant_message = Message(
+            conversation_id=conversation.id,
+            role="assistant",
+            content=trade_confirmation,
+        )
+        db.add(assistant_message)
+        db.commit()
+        return CopilotResponse(
+            response=trade_confirmation,
+            trade_confirmation=trade_confirmation,
+            trade=executed_trade,
+        )
+
+    result = generate_copilot_response(
+        payload.question,
+        data,
+        conversation_history=[
+            {"role": message.role, "content": _extract_pending_trade(message.content)[0]}
+            for message in recent_messages
+        ],
+    )
+
+    clean_response, trade_action = extract_trade_action(result["response"])
+    final_response = clean_response
+    trade_confirmation: str | None = None
+    executed_trade: ExecutedTradeResponse | None = None
+
+    stored_assistant_content = final_response
+
+    if trade_action is not None:
+        pending_confirmation = (
+            f"Please confirm: do you want me to {trade_action['action']} {trade_action['quantity']} "
+            f"share(s) of {trade_action['symbol']}? Reply 'yes' to execute or 'no' to cancel."
+        )
+        final_response = (
+            f"{final_response}\n\n{pending_confirmation}" if final_response else pending_confirmation
+        )
+        stored_assistant_content = _append_pending_trade(final_response, trade_action)
 
     assistant_message = Message(
         conversation_id=conversation.id,
         role="assistant",
-        content=final_response,
+        content=stored_assistant_content,
     )
     db.add(assistant_message)
     db.commit()
