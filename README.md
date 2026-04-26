@@ -6,19 +6,17 @@ It was built as a production-style system to demonstrate end-to-end ownership ac
 
 This project is designed to mirror how modern investing platforms operate, focusing on system design, realistic user workflows, and AI-assisted decision-making rather than simple CRUD functionality.
 
----
-
 ## Live Demo
 
 [https://portfoliopilotai.dev](https://portfoliopilotai.dev)
 
----
 
 ## Preview
 
-![Dashboard](./assets/dashboard.png)
+![PortfolioPilot Dashboard](./frontend/public/portfolio-pilot-preview.png)
 
----
+![AI Assistant](./frontend/public/ai-assistant-preview.png)
+
 
 ## Key Features
 
@@ -34,7 +32,6 @@ This project is designed to mirror how modern investing platforms operate, focus
 - Secure authentication with user-specific data isolation
 - Live and historical market data integration via Finnhub API
 
----
 
 ## Technical Highlights
 
@@ -46,7 +43,6 @@ This project is designed to mirror how modern investing platforms operate, focus
 - Deployed full-stack system across Vercel (frontend), Render (backend), and Supabase (PostgreSQL)
 - Configured CI/CD pipelines with GitHub Actions for build validation and integration safety
 
----
 
 ## Why I Built This
 
@@ -61,7 +57,6 @@ The goal was to build a realistic, deployable product that answers key user ques
 3. What should I pay attention to in the market?
 4. What actions should I take, and how can those be executed quickly?
 
----
 
 ## What The Project Does
 
@@ -77,7 +72,6 @@ PortfolioPilot provides a complete investing workflow:
 
 This creates a realistic paper trading environment where users can practice decision-making and execution without using real funds.
 
----
 
 ## System Overview
 
@@ -119,8 +113,7 @@ This creates a realistic paper trading environment where users can practice deci
 - PostgreSQL (Supabase) for persistence
 - Market data APIs for real-time and historical pricing
 - Email service for alert notifications
-
----  
+  
 
 ## Architecture
 
@@ -134,7 +127,6 @@ User
 
 The frontend manages user experience and interaction, while the backend handles business logic, transaction processing, persistence, and integrations.
 
----
 
 ## Deployment
 
@@ -149,7 +141,6 @@ Production features include:
 - Startup initialization for schema validation
 - Health and readiness endpoints for operational visibility
 
----
 
 ## CI/CD
 
@@ -165,7 +156,6 @@ GitHub Actions runs on push to main and pull requests:
 
 This ensures integration safety before deployment.
 
----
 
 ## Tech Stack
 
@@ -175,7 +165,6 @@ This ensures integration safety before deployment.
 - AI: Groq (llama-3.3-70b-versatile) with fallback logic
 - Infrastructure: Vercel, Render, GitHub Actions
 
----
 
 ## Repository Structure
 
@@ -196,7 +185,6 @@ backend/
     utils/
 ```
 
----
 
 ## Local Development
 
@@ -243,7 +231,6 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
----
 
 ## Product Mindset
 
@@ -257,7 +244,6 @@ The focus was on:
 - Handling failure cases and ensuring system reliability
 - Delivering a polished, user-centered experience for a complex domain
 
----
 
 ## For Recruiters
 
