@@ -2,6 +2,7 @@
 Configuration loader for environment variables using pydantic.
 Loads variables from the .env file in the backend directory.
 """
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -13,7 +14,7 @@ DEFAULT_SQLITE_URL = f"sqlite:///{Path(__file__).resolve().parents[2] / 'portfol
 
 class Settings(BaseSettings):
     database_url: str = DEFAULT_SQLITE_URL
-    secret_key: str = "dev-secret"
+    secret_key: str = os.getenv("SECRET_KEY", "")
     # Finnhub API key – set FINNHUB_API_KEY in your environment or .env file.
     # Obtain a free key at https://finnhub.io/
 
@@ -44,3 +45,6 @@ def get_settings():
     return Settings()
 
 settings = get_settings()
+
+if not settings.secret_key:
+    raise ValueError("SECRET_KEY must be set in environment variables")

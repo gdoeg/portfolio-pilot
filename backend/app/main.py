@@ -58,12 +58,6 @@ def on_startup() -> None:
     """Initialize optional services without blocking API startup."""
     logger.info("App is initializing")
 
-    if settings.secret_key == "dev-secret":
-        logger.warning(
-            "SECURITY WARNING: Using default dev SECRET_KEY. "
-            "Set SECRET_KEY in production."
-        )
-
     logger.info(
         "Env check: DATABASE_URL=%s SECRET_KEY=%s GROQ_API_KEY=%s FINNHUB_API_KEY=%s EMAIL_API_KEY=%s",
         bool(os.getenv("DATABASE_URL")),
