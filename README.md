@@ -1,5 +1,7 @@
 # PortfolioPilot
 
+![Demo Video](frontend/public/ezgif.com-video-to-gif-converter.gif)
+
 PortfolioPilot is a full-stack fintech application that simulates real-world investing workflows, combining portfolio management, paper trading, and an AI copilot capable of analyzing, advising, and executing trades.
 
 It was built as a production-style system to demonstrate end-to-end ownership across frontend, backend, data, and deployment.
