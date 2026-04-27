@@ -8,6 +8,7 @@ It was built as a production-style system to demonstrate end-to-end ownership ac
 
 This project is designed to mirror how modern investing platforms operate, focusing on system design, realistic user workflows, and AI-assisted decision-making rather than simple CRUD functionality.
 
+
 ## Live Demo
 
 [https://portfoliopilotai.dev](https://portfoliopilotai.dev)
@@ -18,6 +19,16 @@ This project is designed to mirror how modern investing platforms operate, focus
 ![PortfolioPilot Dashboard](./frontend/public/portfolio-pilot-preview.png)
 
 ![AI Assistant](./frontend/public/ai-assistant-preview.png)
+
+
+## Backend Cold Start Notice
+
+The backend is deployed on Render's free tier, which may enter a sleep state after inactivity.
+
+- Initial requests may take ~30–60 seconds due to cold start
+- Subsequent interactions will respond normally
+
+If the Sign In or AI Assistant does not load immediately, please allow time for the service to wake.
 
 
 ## Key Features
